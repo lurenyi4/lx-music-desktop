@@ -1,5 +1,5 @@
 import { requestMsg } from '@renderer/utils/message'
-import { getPreferredMusicInfo } from './version'
+import { getPreferredMusicInfo, getVersionPreference, isOriginalPreviewVersion } from './version'
 import { appSetting } from '@renderer/store/setting'
 import {
   saveLyric,
@@ -102,17 +102,32 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
 }
 
 /** Shared online-version policy; download callers invoke it only after checking the saved file. */
-export const getVersionMusicUrl = async(options: Omit<Parameters<typeof getMusicUrl>[0], 'musicInfo'> & { musicInfo: LX.Music.MusicInfo }): Promise<string> => {
-  const preferred = getPreferredMusicInfo(options.musicInfo)
+export const getVersionMusicUrl = async(options: Omit<Parameters<typeof getMusicUrl>[0], 'musicInfo'> & {
+  musicInfo: LX.Music.MusicInfo
+  directPreview?: boolean
+}): Promise<string> => {
+  const { directPreview = false, ...rest } = options
+  const preferred = directPreview ? options.musicInfo : getPreferredMusicInfo(options.musicInfo)
   if (preferred.source === 'local') throw new Error('online version unavailable')
-  if (preferred === options.musicInfo) return getMusicUrl({ ...options, musicInfo: preferred })
+  const enforcePreferredFirst = directPreview ||
+    preferred !== options.musicInfo ||
+    getVersionPreference(options.musicInfo) === 'manual' ||
+    isOriginalPreviewVersion(options.musicInfo)
+  if (!enforcePreferredFirst) return getMusicUrl({ ...rest, musicInfo: preferred })
   try {
-    // 优先穷尽锁定版本自身主源与备源，不立即跨提供方换源
-    return await getMusicUrl({ ...options, musicInfo: preferred, allowToggleSource: false, allowBackupApi: options.allowToggleSource !== false })
+    // 优先穷尽锁定版本（含显式切回原版与候选直接试听）自身主源与备源，不立即跨提供方换源或命中旧别名缓存
+    return await getMusicUrl({ ...rest, musicInfo: preferred, allowToggleSource: false, allowBackupApi: rest.allowToggleSource !== false })
   } catch (error) {
-    if (options.allowToggleSource === false || (error instanceof Error && error.message === requestMsg.cancelRequest)) throw error
-    options.onToggleSource?.()
-    return getMusicUrl({ ...options, musicInfo: preferred, allowToggleSource: true, skipSelf: true })
+    if (rest.allowToggleSource === false || (error instanceof Error && error.message === requestMsg.cancelRequest)) throw error
+    rest.onToggleSource?.()
+    if (!directPreview && options.musicInfo.source !== 'local' && options.musicInfo.id !== preferred.id && options.musicInfo.source !== preferred.source) {
+      try {
+        return await getMusicUrl({ ...rest, musicInfo: options.musicInfo, allowToggleSource: false, allowBackupApi: true })
+      } catch (origErr) {
+        if (origErr instanceof Error && origErr.message === requestMsg.cancelRequest) throw origErr
+      }
+    }
+    return getMusicUrl({ ...rest, musicInfo: preferred, allowToggleSource: true, skipSelf: true })
   }
 }
 
@@ -131,28 +146,67 @@ export const getPicUrl = async({ musicInfo, isRefresh, allowToggleSource = true,
     return url
   })
 }
-export const getLyricInfo = async({ musicInfo, isRefresh, allowToggleSource = true, onToggleSource = () => {} }: {
+const isEditedLyric = (lyricInfo: LX.Player.LyricInfo): boolean => {
+  const raw = lyricInfo.rawlrcInfo
+  if (!raw) return false
+  return lyricInfo.lyric !== raw.lyric ||
+    lyricInfo.tlyric !== raw.tlyric ||
+    lyricInfo.rlyric !== raw.rlyric ||
+    lyricInfo.lxlyric !== raw.lxlyric
+}
+
+export const getLyricInfo = async({ musicInfo, isRefresh, allowToggleSource = true, preferNativeYtm = false, onToggleSource = () => {} }: {
   musicInfo: LX.Music.MusicInfoOnline
   isRefresh: boolean
   allowToggleSource?: boolean
+  preferNativeYtm?: boolean
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
 }): Promise<LX.Player.LyricInfo> => {
+  const isPinnedYtm = musicInfo.source === 'ytm' && (
+    preferNativeYtm ||
+    (getPreferredMusicInfo(musicInfo).id === musicInfo.id &&
+      (getVersionPreference(musicInfo) === 'manual' || isOriginalPreviewVersion(musicInfo)))
+  )
+  const nativeCacheKeyInfo: LX.Music.MusicInfoOnline = isPinnedYtm
+    ? { ...musicInfo, id: `${musicInfo.id}__native` }
+    : musicInfo
+  let cachedFallback: LX.Player.LyricInfo | null = null
   if (!isRefresh) {
     const lyricInfo = await getCachedLyricInfo(musicInfo)
-    if (lyricInfo) return buildLyricInfo(lyricInfo)
+    if (lyricInfo) {
+      if (!isPinnedYtm || isEditedLyric(lyricInfo)) return buildLyricInfo(lyricInfo)
+      cachedFallback = lyricInfo
+    }
+    if (isPinnedYtm) {
+      const nativeCached = await getCachedLyricInfo(nativeCacheKeyInfo)
+      if (nativeCached) return buildLyricInfo(nativeCached)
+    }
   }
 
+  const fetchLyric = async(allowToggle: boolean) => handleGetOnlineLyricInfo({ musicInfo, onToggleSource, isRefresh, allowToggleSource: allowToggle })
+  const lyricPromise = isPinnedYtm
+    ? fetchLyric(false).catch(async err => {
+      if (!allowToggleSource) throw err
+      if (cachedFallback) return { lyricInfo: cachedFallback, musicInfo, isFromCache: true, isUntimedFallback: false }
+      return fetchLyric(true)
+    })
+    : fetchLyric(allowToggleSource)
+
   // lrcRequest = music[musicInfo.source].getLyric(musicInfo)
-  return handleGetOnlineLyricInfo({ musicInfo, onToggleSource, isRefresh, allowToggleSource }).then(async({ lyricInfo, musicInfo: targetMusicInfo, isFromCache, isUntimedFallback }) => {
+  return lyricPromise.then(async({ lyricInfo, musicInfo: targetMusicInfo, isFromCache, isUntimedFallback }) => {
     // lrcRequest = null
     // 纯文本无时间轴兜底歌词不落盘持久缓存，避免污染后续同步歌词/翻译回落
     const saves: Array<Promise<unknown>> = []
     if (!isUntimedFallback) {
       if (!isFromCache) {
-        saves.push(saveLyric(targetMusicInfo.id == musicInfo.id ? musicInfo : targetMusicInfo, lyricInfo))
+        const saveTarget = targetMusicInfo.id == musicInfo.id
+          ? (isPinnedYtm ? nativeCacheKeyInfo : musicInfo)
+          : targetMusicInfo
+        saves.push(saveLyric(saveTarget, lyricInfo))
       }
-      // YTM 跨源歌词无论目标国内源是否已缓存，均同步写入 YTM 别名缓存供重播直出
-      if (musicInfo.source === 'ytm' && targetMusicInfo.id !== musicInfo.id) {
+      // YTM 跨源歌词无论目标国内源是否已缓存，均同步写入 YTM 别名缓存供重播直出；
+      // 显式切回原版/原版试听/手动锁定 YTM 时不将桥接歌词写回原曲键，避免下次再次劫持原版歌词。
+      if (!isPinnedYtm && musicInfo.source === 'ytm' && targetMusicInfo.id !== musicInfo.id) {
         saves.push(saveLyric(musicInfo, lyricInfo))
       }
     }

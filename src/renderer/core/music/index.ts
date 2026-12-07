@@ -29,6 +29,7 @@ export const getMusicUrl = async({
   allowToggleSource,
   onResolvedMusicInfo,
   alternativeMusicInfos,
+  directPreview = false,
 }: {
   musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
   isRefresh?: boolean
@@ -38,13 +39,14 @@ export const getMusicUrl = async({
   allowToggleSource?: boolean
   onResolvedMusicInfo?: (musicInfo: LX.Music.MusicInfoOnline) => void
   alternativeMusicInfos?: LX.Music.MusicInfoOnline[]
+  directPreview?: boolean
 }): Promise<string> => {
   if ('progress' in musicInfo) {
     return getDownloadMusicUrl({ musicInfo, isRefresh, onToggleSource, onToggleApiSource, allowToggleSource, onResolvedMusicInfo })
-  } else if (musicInfo.source == 'local' && getPreferredMusicInfo(musicInfo).source == 'local') {
+  } else if (musicInfo.source == 'local' && (directPreview || getPreferredMusicInfo(musicInfo).source == 'local')) {
     return getLocalMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource, onResolvedMusicInfo })
   } else {
-    return getOnlineMusicUrl({ musicInfo, isRefresh, quality, onToggleSource, onToggleApiSource, allowToggleSource, onResolvedMusicInfo, alternativeMusicInfos })
+    return getOnlineMusicUrl({ musicInfo, isRefresh, quality, onToggleSource, onToggleApiSource, allowToggleSource, onResolvedMusicInfo, alternativeMusicInfos, directPreview })
   }
 }
 
@@ -53,16 +55,18 @@ export const getPicPath = async({
   isRefresh = false,
   listId,
   skipPrimary = false,
+  directPreview = false,
   onToggleSource,
 }: {
   musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
   listId?: string | null
   isRefresh?: boolean
   skipPrimary?: boolean
+  directPreview?: boolean
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
 }): Promise<string> => {
   if ('progress' in musicInfo) return getDownloadPicUrl({ musicInfo, isRefresh, listId, onToggleSource })
-  const preferred = getPreferredMusicInfo(musicInfo)
+  const preferred = directPreview ? musicInfo : getPreferredMusicInfo(musicInfo)
   if (preferred !== musicInfo && preferred.source !== 'local') return getOnlinePicUrl({ musicInfo: preferred, isRefresh, skipPrimary, onToggleSource })
   if (musicInfo.source == 'local') {
     return getLocalPicUrl({ musicInfo, isRefresh, listId, onToggleSource })
@@ -74,18 +78,22 @@ export const getPicPath = async({
 export const getLyricInfo = async({
   musicInfo,
   isRefresh = false,
+  directPreview = false,
   onToggleSource,
 }: {
   musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
   isRefresh?: boolean
+  directPreview?: boolean
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
 }): Promise<LX.Player.LyricInfo> => {
   if ('progress' in musicInfo) return getDownloadLyricInfo({ musicInfo, isRefresh, onToggleSource })
-  const preferred = getPreferredMusicInfo(musicInfo)
-  if (preferred !== musicInfo && preferred.source !== 'local') return getOnlineLyricInfo({ musicInfo: preferred, isRefresh, onToggleSource })
+  const preferred = directPreview ? musicInfo : getPreferredMusicInfo(musicInfo)
+  if (preferred !== musicInfo && preferred.source !== 'local') {
+    return getOnlineLyricInfo({ musicInfo: preferred, isRefresh, preferNativeYtm: preferred.source === 'ytm', onToggleSource })
+  }
   if (musicInfo.source == 'local') {
     return getLocalLyricInfo({ musicInfo, isRefresh, onToggleSource })
   } else {
-    return getOnlineLyricInfo({ musicInfo, isRefresh, onToggleSource })
+    return getOnlineLyricInfo({ musicInfo, isRefresh, preferNativeYtm: directPreview && musicInfo.source === 'ytm', onToggleSource })
   }
 }

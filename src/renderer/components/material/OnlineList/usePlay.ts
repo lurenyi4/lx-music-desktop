@@ -32,7 +32,9 @@ export default ({ selectedList, props, removeAllSelect, emit }: {
       const ids = new Set(selectedList.value.map(item => item.id))
       const selection = props.list.filter(item => ids.has(item.id))
       await addListMusics(defaultList.id, selection)
-      playMusicSelection(selection, defaultList.id)
+      const defaultListMusics = await getListMusics(defaultList.id)
+      const savedById = new Map(defaultListMusics.map(s => [s.id, s]))
+      playMusicSelection(selection.map(item => savedById.get(item.id) ?? item), defaultList.id)
       removeAllSelect()
       return
     }

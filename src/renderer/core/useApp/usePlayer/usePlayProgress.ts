@@ -8,7 +8,7 @@ import { musicInfo, playMusicInfo, playInfo } from '@renderer/store/player/state
 // import { getList } from '@renderer/store/utils'
 import { appSetting } from '@renderer/store/setting'
 import { playNext } from '@renderer/core/player'
-import { updateListMusics } from '@renderer/store/list/action'
+import { getListMusicsFromCache, updateListMusics } from '@renderer/store/list/action'
 
 const delaySavePlayInfo = throttle(savePlayInfo, 2000)
 
@@ -94,10 +94,12 @@ export default () => {
       // console.log(formatPlayTime2(playProgress.maxPlayTime))
 
       if (playMusicInfo.listId) {
+        const latest = getListMusicsFromCache(playMusicInfo.listId).find(m => m.id === playMusicInfo.musicInfo!.id)
+        const base = latest ?? playMusicInfo.musicInfo
         void updateListMusics([{
           id: playMusicInfo.listId,
           musicInfo: {
-            ...playMusicInfo.musicInfo,
+            ...base,
             interval: formatPlayTime2(playProgress.maxPlayTime),
           },
         }])

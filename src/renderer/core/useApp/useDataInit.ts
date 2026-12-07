@@ -10,6 +10,7 @@ import { onBeforeUnmount } from '@common/utils/vueTools'
 import { appSetting } from '@renderer/store/setting'
 import { playMusicInfo } from '@renderer/store/player/state'
 import { initDislikeInfo, registerRemoteDislikeAction } from '@renderer/core/dislikeList'
+import { initManualVersionPrefs } from '@renderer/core/music/manualVersionStore'
 
 const initPrevPlayInfo = async() => {
   const info = await getPlayInfo()
@@ -53,6 +54,7 @@ export default () => {
     window.lxData.userLists = await getUserLists() // 获取用户列表
     unregisterDislikeEvent = registerRemoteDislikeAction()
     await initDislikeInfo() // 获取不喜欢列表
+    await initManualVersionPrefs() // 水合跨列表手动换源偏好（必须早于恢复上次播放与列表自动更新）
     await initPrevPlayInfo().catch(err => {
       log.error(err)
     }) // 初始化上次的歌曲播放信息

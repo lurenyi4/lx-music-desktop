@@ -18,6 +18,8 @@ declare namespace LX {
       recommendationSessionId?: number
       /** 推荐已知的备用平台歌曲，只随播放上下文传递。 */
       alternativeMusicInfos?: LX.Music.MusicInfoOnline[]
+      /** 换源弹窗候选直接试听：跳过候选自身全局手动偏好，确保试听与确认对象一致。 */
+      isDirectPreview?: boolean
     }
 
     interface PlayInfo {
@@ -53,6 +55,8 @@ declare namespace LX {
       /** 推荐实际入队时的会话代际；手动入队不携带。 */
       recommendationSessionId?: number
       alternativeMusicInfos?: LX.Music.MusicInfoOnline[]
+      /** 换源弹窗候选直接试听：跳过候选自身全局手动偏好，确保试听与确认对象一致。 */
+      isDirectPreview?: boolean
     }
 
     interface SavedPlayInfo {

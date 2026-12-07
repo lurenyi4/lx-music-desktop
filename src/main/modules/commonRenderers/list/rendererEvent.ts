@@ -33,14 +33,14 @@ export default () => {
   mainHandle<LX.List.ListActionMusicRemove>(PLAYER_EVENT_NAME.list_music_remove, async({ params: { listId, ids } }) => {
     await global.lx.event_list.list_music_remove(listId, ids, false)
   })
-  mainHandle<LX.List.ListActionMusicUpdate>(PLAYER_EVENT_NAME.list_music_update, async({ params: musicInfos }) => {
-    await global.lx.event_list.list_music_update(musicInfos, false)
+  mainHandle<LX.List.ListActionMusicUpdate, LX.List.ListActionMusicUpdate>(PLAYER_EVENT_NAME.list_music_update, async({ params: musicInfos }) => {
+    return global.lx.event_list.list_music_update(musicInfos, false)
   })
   mainHandle<LX.List.ListActionMusicUpdatePosition>(PLAYER_EVENT_NAME.list_music_update_position, async({ params: { listId, position, ids } }) => {
     await global.lx.event_list.list_music_update_position(listId, position, ids, false)
   })
-  mainHandle<LX.List.ListActionMusicOverwrite>(PLAYER_EVENT_NAME.list_music_overwrite, async({ params: { listId, musicInfos } }) => {
-    await global.lx.event_list.list_music_overwrite(listId, musicInfos, false)
+  mainHandle<LX.List.ListActionMusicOverwrite>(PLAYER_EVENT_NAME.list_music_overwrite, async({ params: { listId, musicInfos, preserveVersionPreference } }) => {
+    await global.lx.event_list.list_music_overwrite(listId, musicInfos, false, preserveVersionPreference)
   })
   mainHandle<LX.List.ListActionMusicClear>(PLAYER_EVENT_NAME.list_music_clear, async({ params: listId }) => {
     await global.lx.event_list.list_music_clear(listId, false)

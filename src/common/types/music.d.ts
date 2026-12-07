@@ -25,6 +25,10 @@ declare namespace LX {
       toggleMusicInfo?: MusicInfoOnline | null
       /** Explicit user choice; automatic fallback must never modify it. */
       manualVersionPinned?: boolean
+      /** Monotonic safe-integer ms timestamp of explicit manual version confirmation. */
+      manualVersionUpdatedAt?: number
+      /** Download-task-only bound recording (never treated as manual version preference). */
+      downloadBoundMusicInfo?: MusicInfoOnline | null
     }
 
     /** Provider-scoped artist identity. For tx, id is singer mid, not numeric singer id. */

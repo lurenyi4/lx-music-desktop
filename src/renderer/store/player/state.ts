@@ -53,6 +53,7 @@ export const playMusicInfo = shallowReactive<{
    * 是否属于 “稍后播放”
    */
   isTempPlay: boolean
+  isDirectPreview?: boolean
   alternativeMusicInfos?: LX.Music.MusicInfoOnline[]
   resolvedMusicInfo?: LX.Music.MusicInfoOnline
   versionNotice?: string
@@ -60,6 +61,7 @@ export const playMusicInfo = shallowReactive<{
   listId: null,
   musicInfo: null,
   isTempPlay: false,
+  isDirectPreview: false,
 })
 export const playInfo = shallowReactive<LX.Player.PlayInfo>({
   isSelectionQueue: false,

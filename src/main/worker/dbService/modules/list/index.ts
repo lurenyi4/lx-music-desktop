@@ -1,5 +1,6 @@
 import { LIST_IDS } from '@common/constants'
 import { arrPush, arrPushByPosition, arrUnshift } from '@common/utils/common'
+import { mergeVersionPreferenceItem, mergeVersionPreferences, resolveRemoteVersionUpdate } from '@common/utils/musicVersion'
 import {
   deleteUserLists,
   insertUserLists,
@@ -108,7 +109,10 @@ export const createUserLists = (position: number, lists: LX.List.UserListInfo[])
 export const removeUserLists = (ids: string[]) => {
   deleteUserLists(ids)
   userLists &&= queryAllUserList()
-  for (const id of ids) rawPoss.delete(id)
+  for (const id of ids) {
+    rawPoss.delete(id)
+    musicLists.delete(id)
+  }
 }
 
 /**
@@ -192,13 +196,15 @@ export const getListMusics = (listId: string): LX.Music.MusicInfo[] => {
  * @param listId 列表id
  * @param musicInfos 歌曲列表
  */
-export const musicOverwrite = (listId: string, musicInfos: LX.Music.MusicInfo[]) => {
+export const musicOverwrite = (listId: string, musicInfos: LX.Music.MusicInfo[], preserveVersionPreference: boolean = false): LX.Music.MusicInfo[] => {
   let targetList = getListMusics(listId)
-  overwriteMusicInfo(listId, toDBMusicInfo(musicInfos, listId))
+  const effectiveMusicInfos = preserveVersionPreference ? mergeVersionPreferences(musicInfos, targetList) : musicInfos
+  overwriteMusicInfo(listId, toDBMusicInfo(effectiveMusicInfos, listId))
   if (targetList) {
     targetList.splice(0, targetList.length)
-    arrPush(targetList, musicInfos)
+    arrPush(targetList, effectiveMusicInfos)
   }
+  return effectiveMusicInfos
 }
 
 /**
@@ -293,8 +299,20 @@ export const musicsMove = (fromId: string, toId: string, musicInfos: LX.Music.Mu
  * 批量更新歌曲信息
  * @param musicInfos 歌曲&列表信息
  */
-export const musicsUpdate = (musicInfos: LX.List.ListActionMusicUpdate) => {
-  updateMusicInfos(musicInfos.map(({ id, musicInfo }) => {
+export const musicsUpdate = (musicInfos: LX.List.ListActionMusicUpdate, isRemote: boolean = false): LX.List.ListActionMusicUpdate => {
+  const candidates: LX.List.ListActionMusicUpdate = []
+  for (const { id, musicInfo } of musicInfos) {
+    const existing = getListMusics(id).find(item => item.id == musicInfo.id)
+    if (!existing) continue
+    candidates.push({
+      id,
+      musicInfo: isRemote
+        ? resolveRemoteVersionUpdate(musicInfo, existing)
+        : mergeVersionPreferenceItem(musicInfo, existing),
+    })
+  }
+  if (!candidates.length) return []
+  const updatedFlags = updateMusicInfos(candidates.map(({ id, musicInfo }) => {
     return {
       ...musicInfo,
       listId: id,
@@ -302,17 +320,22 @@ export const musicsUpdate = (musicInfos: LX.List.ListActionMusicUpdate) => {
       order: 0,
     }
   }))
-  for (const { id, musicInfo } of musicInfos) {
-    const targetList = musicLists.get(id)
+  const effectiveUpdates: LX.List.ListActionMusicUpdate = []
+  for (let i = 0; i < candidates.length; i++) {
+    if (!updatedFlags[i]) continue
+    const entry = candidates[i]
+    effectiveUpdates.push(entry)
+    const targetList = musicLists.get(entry.id)
     if (targetList == null) continue
-    const targetMusic = targetList.find(item => item.id == musicInfo.id)
+    const targetMusic = targetList.find(item => item.id == entry.musicInfo.id)
     if (!targetMusic) continue
-    targetMusic.name = musicInfo.name
-    targetMusic.singer = musicInfo.singer
-    targetMusic.source = musicInfo.source
-    targetMusic.interval = musicInfo.interval
-    targetMusic.meta = musicInfo.meta
+    targetMusic.name = entry.musicInfo.name
+    targetMusic.singer = entry.musicInfo.singer
+    targetMusic.source = entry.musicInfo.source
+    targetMusic.interval = entry.musicInfo.interval
+    targetMusic.meta = entry.musicInfo.meta
   }
+  return effectiveUpdates
 }
 
 /**
@@ -403,6 +426,27 @@ export const listDataOverwrite = (myListData: MakeOptional<LX.List.ListDataFull,
 export const checkListExistMusic = (listId: string, musicInfoId: string): boolean => {
   const musicInfo = queryMusicInfoByListIdAndMusicInfoId(listId, musicInfoId)
   return musicInfo != null
+}
+
+/**
+ * 按 (listId, musicInfoId) 精准查询单条音乐信息，避免跨线程复制整张歌单
+ */
+export const getMusicInfosByListAndIds = (
+  pairs: Array<{ listId: string, musicInfoId: string }>,
+): Array<LX.Music.MusicInfo | null> => {
+  return pairs.map(({ listId, musicInfoId }) => {
+    const row = queryMusicInfoByListIdAndMusicInfoId(listId, musicInfoId)
+    if (!row) return null
+    const musicInfo: LX.Music.MusicInfo = {
+      id: row.id,
+      name: row.name,
+      singer: row.singer,
+      source: row.source,
+      interval: row.interval,
+      meta: JSON.parse(row.meta),
+    }
+    return musicInfo
+  })
 }
 
 /**

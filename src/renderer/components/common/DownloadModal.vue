@@ -13,6 +13,7 @@
 import { qualityList } from '@renderer/store'
 import { createDownloadTasks } from '@renderer/store/download/action'
 import { getEffectiveSourceQualities } from '@renderer/core/music/sourceCapabilities'
+import { getPreferredMusicInfo } from '@renderer/core/music/version'
 
 export default {
   props: {
@@ -47,12 +48,15 @@ export default {
     info() {
       return this.musicInfo || {}
     },
+    effectiveMusicInfo() {
+      return this.musicInfo ? getPreferredMusicInfo(this.musicInfo) : null
+    },
     sourceQualityList() {
-      if (!this.musicInfo?.source) return []
-      return getEffectiveSourceQualities(this.musicInfo.source)
+      if (!this.effectiveMusicInfo?.source || this.effectiveMusicInfo.source === 'local') return []
+      return getEffectiveSourceQualities(this.effectiveMusicInfo.source)
     },
     qualitys() {
-      return this.info.meta?.qualitys?.filter(quality => this.checkSource(quality.type)) || []
+      return this.effectiveMusicInfo?.meta?.qualitys?.filter(quality => this.checkSource(quality.type)) || []
     },
   },
   methods: {

@@ -2,6 +2,7 @@ import { computed, ref, reactive, nextTick } from '@common/utils/vueTools'
 import musicSdk from '@renderer/utils/musicSdk'
 import { useI18n } from '@renderer/plugins/i18n'
 import { hasDislike } from '@renderer/core/dislikeList'
+import { getPreferredMusicInfo } from '@renderer/core/music/version'
 
 export default ({
   props,
@@ -82,9 +83,11 @@ export default ({
     itemMenuControl.dislike = !hasDislike(musicInfo)
 
     if (props.checkApiSource) {
+      const preferred = getPreferredMusicInfo(musicInfo)
       itemMenuControl.playLater =
       itemMenuControl.play =
-        assertPlaybackSupport(musicInfo.source)
+        assertPlaybackSupport(preferred.source) ||
+        (preferred.source !== musicInfo.source && assertPlaybackSupport(musicInfo.source))
     }
 
     menuLocation.x = event.pageX

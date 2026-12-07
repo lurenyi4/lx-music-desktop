@@ -1,4 +1,5 @@
 import { LIST_IDS } from '@common/constants'
+import { getPreferredMusicInfo } from '@renderer/core/music/version'
 import { markRawList } from '@common/utils/vueTools'
 import { unwrapMusicInfos } from '@renderer/store/list/listManage/rawUnwrap'
 import { CatalogError, type createCatalogAdapter } from './adapter'
@@ -105,7 +106,8 @@ export const createCatalogPlayback = (deps: CatalogPlaybackDeps) => {
   ): Promise<{ started: boolean, seq: number, listId: string }> => {
     const music = rawList[index]
     const listId = getCatalogTempListId(target)
-    if (!music || !deps.assertPlaybackSupport(music.source)) {
+    const preferred = music ? getPreferredMusicInfo(music) : null
+    if (!music || !preferred || (!deps.assertPlaybackSupport(preferred.source) && (preferred.source === music.source || !deps.assertPlaybackSupport(music.source)))) {
       return { started: false, seq: playSeq, listId }
     }
     const seq = ++playSeq

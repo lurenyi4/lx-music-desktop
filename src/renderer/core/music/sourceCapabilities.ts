@@ -4,6 +4,7 @@ import { appSetting } from '@renderer/store/setting'
 import { normalizeApiSourceBackups } from '@common/userApi'
 import { BUILTIN_YTM_QUALITIES } from '@renderer/utils/musicSdk/ytm/streamUtils'
 import { isProviderServable, type SourceRotationEnv } from './sourceRotation'
+import { getOriginalMusicInfo, getPreferredMusicInfo } from './version'
 
 export { BUILTIN_YTM_QUALITIES }
 
@@ -33,6 +34,18 @@ export const assertPlaybackSupport = (source: LX.Source): boolean => {
   return isProviderServable(sourceRotationEnv(), source)
 }
 
+/** 曲目播放入口能力判定：首选版本可播，或原曲仍可播（允许取流链执行临时回退）时均放行。 */
+export const canPlayMusicInfo = (
+  musicInfo: LX.Music.MusicInfo | LX.Download.ListItem | null | undefined,
+  checkSource: (source: LX.Source) => boolean = assertPlaybackSupport,
+): boolean => {
+  if (!musicInfo) return false
+  const original = getOriginalMusicInfo(musicInfo)
+  const preferred = getPreferredMusicInfo(musicInfo)
+  if (checkSource(preferred.source)) return true
+  return preferred.source !== original.source && checkSource(original.source)
+}
+
 /** 获取某在线来源的可用下载/播放音质列表（ytm 在未由自定义源覆写时使用内置 ['128k', '320k']）。 */
 export const getEffectiveSourceQualities = (source: LX.OnlineSource): LX.Quality[] => {
   const configured = qualityList.value[source]
@@ -44,10 +57,12 @@ export const getEffectiveSourceQualities = (source: LX.OnlineSource): LX.Quality
 /** 直接下载单一守门：覆盖全部在线音源（含与 QQ/网易平权的 ytm），校验来源支持音质与曲目可用音质存在非空交集。 */
 export const canDirectDownload = (musicInfo: LX.Music.MusicInfo | null | undefined): musicInfo is LX.Music.MusicInfoOnline => {
   if (!musicInfo || musicInfo.source === 'local') return false
-  if (musicInfo.source !== 'ytm' && !isDomesticOnlineSource(musicInfo.source)) return false
-  const supportedQualities = getEffectiveSourceQualities(musicInfo.source)
+  const target = getPreferredMusicInfo(musicInfo)
+  if (target.source === 'local') return false
+  if (target.source !== 'ytm' && !isDomesticOnlineSource(target.source)) return false
+  const supportedQualities = getEffectiveSourceQualities(target.source)
   if (!supportedQualities.length) return false
-  const metaQualities = musicInfo.meta?._qualitys
+  const metaQualities = target.meta?._qualitys
   if (!metaQualities || typeof metaQualities !== 'object') return false
   const availableKeys = Object.keys(metaQualities).filter(q => {
     const entry = metaQualities[q as LX.Quality]

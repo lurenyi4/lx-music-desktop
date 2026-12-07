@@ -19,6 +19,7 @@ import {
   listMusicClear,
 } from './action'
 import { allMusicList } from './state'
+import { reconcileSyncedManualVersions } from '@renderer/core/music/manualVersionStore'
 
 /**
  * 获取用户列表
@@ -104,12 +105,12 @@ export const removeListMusics = async(data: LX.List.ListActionMusicRemove) => {
  * 批量更新列表内歌曲
  * @param data
  */
-export const updateListMusics = async(data: LX.List.ListActionMusicUpdate) => {
+export const updateListMusics = async(data: LX.List.ListActionMusicUpdate): Promise<LX.List.ListActionMusicUpdate> => {
   const payload = data.map(item => ({
     ...toRaw(item),
     musicInfo: unwrapMusicInfo(item.musicInfo),
   }))
-  await rendererInvoke<LX.List.ListActionMusicUpdate>(PLAYER_EVENT_NAME.list_music_update, payload)
+  return rendererInvoke<LX.List.ListActionMusicUpdate, LX.List.ListActionMusicUpdate>(PLAYER_EVENT_NAME.list_music_update, payload)
 }
 
 /**
@@ -182,6 +183,12 @@ export const registerListAction = (appSetting: LX.AppSetting, onListChanged: (li
   const list_data_overwrite = ({ params: datas }: LX.IpcRendererEventParams<LX.List.ListActionDataOverwrite>) => {
     const updatedListIds = listDataOverwrite(datas)
     if (updatedListIds.length) onListChanged(updatedListIds)
+    void reconcileSyncedManualVersions([
+      ...datas.defaultList,
+      ...datas.loveList,
+      ...(datas.tempList ?? []),
+      ...datas.userList.flatMap(u => u.list),
+    ])
   }
   const list_create = ({ params: { position, listInfos } }: LX.IpcRendererEventParams<LX.List.ListActionAdd>) => {
     for (const list of listInfos) {
@@ -202,11 +209,13 @@ export const registerListAction = (appSetting: LX.AppSetting, onListChanged: (li
     addMusicLocationType ??= appSetting['list.addMusicLocationType']
     const updatedListIds = listMusicAdd(id, musicInfos, addMusicLocationType)
     if (updatedListIds.length) onListChanged(updatedListIds)
+    void reconcileSyncedManualVersions(musicInfos)
   }
   const list_music_move = ({ params: { fromId, toId, musicInfos, addMusicLocationType } }: LX.IpcRendererEventParams<LX.List.ListActionMusicMove>) => {
     addMusicLocationType ??= appSetting['list.addMusicLocationType']
     const updatedListIds = listMusicMove(fromId, toId, musicInfos, addMusicLocationType)
     if (updatedListIds.length) onListChanged(updatedListIds)
+    void reconcileSyncedManualVersions(musicInfos)
   }
   const list_music_remove = ({ params: { listId, ids } }: LX.IpcRendererEventParams<LX.List.ListActionMusicRemove>) => {
     // console.log(listId, ids)
@@ -216,6 +225,7 @@ export const registerListAction = (appSetting: LX.AppSetting, onListChanged: (li
   const list_music_update = ({ params: musicInfos }: LX.IpcRendererEventParams<LX.List.ListActionMusicUpdate>) => {
     const updatedListIds = listMusicUpdateInfo(musicInfos)
     if (updatedListIds.length) onListChanged(updatedListIds)
+    void reconcileSyncedManualVersions(musicInfos.map(item => item.musicInfo))
   }
   const list_music_update_position = ({ params: { listId, position, ids } }: LX.IpcRendererEventParams<LX.List.ListActionMusicUpdatePosition>) => {
     void listMusicUpdatePosition(listId, position, ids).then(updatedListIds => {
@@ -225,6 +235,7 @@ export const registerListAction = (appSetting: LX.AppSetting, onListChanged: (li
   const list_music_overwrite = ({ params: { listId, musicInfos } }: LX.IpcRendererEventParams<LX.List.ListActionMusicOverwrite>) => {
     const updatedListIds = listMusicOverwrite(listId, musicInfos)
     if (updatedListIds.length) onListChanged(updatedListIds)
+    void reconcileSyncedManualVersions(musicInfos)
   }
   const list_music_clear = ({ params: ids }: LX.IpcRendererEventParams<LX.List.ListActionMusicClear>) => {
     const updatedListIds = listMusicClear(ids)

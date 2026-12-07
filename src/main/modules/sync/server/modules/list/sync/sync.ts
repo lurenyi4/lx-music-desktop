@@ -2,7 +2,8 @@
 import { removeSelectModeListener, sendCloseSelectMode, sendSelectMode } from '@main/modules/winMain'
 import { getUserSpace, getUserConfig } from '../../../user'
 import { buildUserListInfoFull, getLocalListData, setLocalListData } from '@main/modules/sync/listEvent'
-import { fillUserListMeta } from './listMetaFill'
+import { fillUserListMeta, mergeListDataFromSnapshot, propagateCrossListManualVersions } from './listMetaFill'
+import { mergeVersionPreferenceItem } from '@common/utils/musicVersion'
 import { SYNC_CLOSE_CODE } from '@common/constants_sync'
 // import { LIST_IDS } from '@common/constants'
 
@@ -117,7 +118,11 @@ const handleMergeList = (
       newList = [...targetList, ...sourceList]
       for (let i = newList.length - 1; i > -1; i--) {
         const item = newList[i]
-        if (map.has(item.id)) continue
+        const existing = map.get(item.id)
+        if (existing) {
+          map.set(item.id, mergeVersionPreferenceItem(existing, item))
+          continue
+        }
         ids.unshift(item.id)
         map.set(item.id, item)
       }
@@ -126,7 +131,11 @@ const handleMergeList = (
     default:
       newList = [...sourceList, ...targetList]
       for (const item of newList) {
-        if (map.has(item.id)) continue
+        const existing = map.get(item.id)
+        if (existing) {
+          map.set(item.id, mergeVersionPreferenceItem(existing, item))
+          continue
+        }
         ids.push(item.id)
         map.set(item.id, item)
       }
@@ -273,48 +282,6 @@ const handleSyncList = async(socket: LX.Sync.Server.Socket) => {
   }
 }
 
-const mergeListDataFromSnapshot = (
-  sourceList: LX.Music.MusicInfo[],
-  targetList: LX.Music.MusicInfo[],
-  snapshotList: LX.Music.MusicInfo[],
-  addMusicLocationType: LX.AddMusicLocationType,
-): LX.Music.MusicInfo[] => {
-  const removedListIds = new Set<string | number>()
-  const sourceListItemIds = new Set<string | number>()
-  const targetListItemIds = new Set<string | number>()
-  for (const m of sourceList) sourceListItemIds.add(m.id)
-  for (const m of targetList) targetListItemIds.add(m.id)
-  if (snapshotList) {
-    for (const m of snapshotList) {
-      if (!sourceListItemIds.has(m.id) || !targetListItemIds.has(m.id)) removedListIds.add(m.id)
-    }
-  }
-
-  let newList
-  const map = new Map<string | number, LX.Music.MusicInfo>()
-  const ids = []
-  switch (addMusicLocationType) {
-    case 'top':
-      newList = [...targetList, ...sourceList]
-      for (let i = newList.length - 1; i > -1; i--) {
-        const item = newList[i]
-        if (map.has(item.id) || removedListIds.has(item.id)) continue
-        ids.unshift(item.id)
-        map.set(item.id, item)
-      }
-      break
-    case 'bottom':
-    default:
-      newList = [...sourceList, ...targetList]
-      for (const item of newList) {
-        if (map.has(item.id) || removedListIds.has(item.id)) continue
-        ids.push(item.id)
-        map.set(item.id, item)
-      }
-      break
-  }
-  return ids.map(id => map.get(id)) as LX.Music.MusicInfo[]
-}
 const checkListLatest = async(socket: LX.Sync.Server.Socket) => {
   const remoteListMD5 = await getRemoteListMD5(socket)
   const userSpace = getUserSpace(socket.userInfo.name)
@@ -411,6 +378,7 @@ const handleMergeListDataFromSnapshot = async(socket: LX.Sync.Server.Socket, sna
   })
 
   newListData.userList = newUserList
+  propagateCrossListManualVersions(localListData, remoteListData, snapshot, newListData)
   const key = await setLocalList(socket, newListData)
   const err = await setRemotelList(socket, newListData, key).catch(err => err)
   await overwriteRemoteListData(socket, newListData, key, [socket.keyInfo.clientId])

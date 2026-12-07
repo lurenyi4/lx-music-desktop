@@ -14,4 +14,11 @@ export default () => {
   }>(WIN_MAIN_RENDERER_EVENT_NAME.save_data, ({ params: { path, data } }) => {
     getStore(STORE_NAMES.DATA).set(path, data)
   })
+
+  mainHandle<{
+    path: string
+    data: any
+  }>(WIN_MAIN_RENDERER_EVENT_NAME.save_data, async({ params: { path, data } }) => {
+    getStore(STORE_NAMES.DATA).set(path, data)
+  })
 }

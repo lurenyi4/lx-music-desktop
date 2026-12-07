@@ -43,7 +43,7 @@
                 <div class="list-item-cell" style="flex: 0 0 22%;"><common-catalog-link :music="item" kind="album" /></div>
                 <div class="list-item-cell" style="flex: 0 0 9%;"><span class="no-select">{{ item.interval || '--/--' }}</span></div>
                 <div class="list-item-cell" style="flex: 0 0 16%; padding-left: 0; padding-right: 0;">
-                  <material-list-buttons :index="index" :remove-btn="false" :download-btn="canDirectDownload(item)" :play-btn="checkApiSource ? assertPlaybackSupport(item.source) : true" @btn-click="handleListBtnClick" />
+                  <material-list-buttons :index="index" :remove-btn="false" :download-btn="canDirectDownload(item)" :play-btn="checkApiSource ? isPlayableItem(item) : true" @btn-click="handleListBtnClick" />
                 </div>
               </div>
             </template>
@@ -102,6 +102,7 @@
 import { clipboardWriteText } from '@common/utils/electron'
 import { assertApiSupport } from '@renderer/store/utils'
 import { assertPlaybackSupport, canDirectDownload } from '@renderer/core/music/sourceCapabilities'
+import { getPreferredMusicInfo } from '@renderer/core/music/version'
 import { ref } from '@common/utils/vueTools'
 import useList from './useList'
 import useMenu from './useMenu'
@@ -269,6 +270,11 @@ export default {
       listRef.value.scrollTo(0, true)
     }
 
+    const isPlayableItem = (item) => {
+      const preferred = getPreferredMusicInfo(item)
+      return assertPlaybackSupport(preferred.source) || (preferred.source !== item.source && assertPlaybackSupport(item.source))
+    }
+
     return {
       listItemHeight,
       handleListItemClick,
@@ -287,8 +293,8 @@ export default {
 
       handleListRightClick,
       assertApiSupport,
-      assertPlaybackSupport,
       canDirectDownload,
+      isPlayableItem,
 
       isShowListAdd,
       isShowListAddMultiple,

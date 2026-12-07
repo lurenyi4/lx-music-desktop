@@ -48,6 +48,7 @@ export const DATA_KEYS = {
 
   recommendMetrics: 'recommendMetrics',
   recommendProfile: 'recommendProfile',
+  manualVersionPrefs: 'manualVersionPrefs',
 } as const
 
 export const DEFAULT_SETTING = {

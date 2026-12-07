@@ -57,7 +57,7 @@
             </h2>
           </template>
         </div>
-        <base-btn v-if="musicInfo.id !== preferredMusicInfo.id" :class="$style.btn" @click="handlePlay(createManualVersion(musicInfo, musicInfo))">{{ $t('music_toggle_original_version') }}</base-btn>
+        <base-btn v-if="musicInfo.id !== preferredMusicInfo.id" :class="$style.btn" @click="handlePlay(createOriginalPreviewVersion(musicInfo))">{{ $t('music_toggle_original_version') }}</base-btn>
         <base-btn :disabled="!toggleMusicInfo || preferredMusicInfo.id == toggleMusicInfo.id" :class="$style.btn" @click="handleConfirm">{{ $t('music_toggle_confirm') }}</base-btn>
       </div>
     </main>
@@ -74,7 +74,7 @@ import { playMusicInfo } from '@renderer/store/player/state'
 import { toNewMusicInfo, toOldMusicInfo } from '@renderer/utils'
 import musicSdk from '@renderer/utils/musicSdk'
 import { markRaw } from 'vue'
-import { getPreferredMusicInfo, getVersionPreference, createManualVersion } from '@renderer/core/music/version'
+import { getPreferredMusicInfo, getVersionPreference, createOriginalPreviewVersion } from '@renderer/core/music/version'
 
 export default {
   props: {
@@ -149,7 +149,7 @@ export default {
     },
   },
   methods: {
-    createManualVersion,
+    createOriginalPreviewVersion,
     handleClose() {
       this.$emit('update:show', false)
     },
@@ -165,7 +165,7 @@ export default {
       this.toggleMusicInfo = musicInfo
       this.$emit('preview', musicInfo)
       const isPlaying = !!playMusicInfo.musicInfo
-      addTempPlayList([{ listId: LIST_IDS.PLAY_LATER, musicInfo, isTop: true }])
+      addTempPlayList([{ listId: LIST_IDS.PLAY_LATER, musicInfo, isTop: true, isDirectPreview: true }])
       if (isPlaying) void playNext()
     },
   },

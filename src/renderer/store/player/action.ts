@@ -21,6 +21,7 @@ import { playNext } from '@renderer/core/player'
 import { LIST_IDS } from '@common/constants'
 import { toRaw } from '@common/utils/vueTools'
 import { arrPush, arrUnshift } from '@common/utils/common'
+import { getDownloadBoundMusicInfo, getOriginalMusicInfo, getPreferredMusicInfo } from '@renderer/core/music/version'
 
 
 type PlayerMusicInfoKeys = keyof typeof musicInfo
@@ -144,28 +145,23 @@ export const resetPlayerMusicInfo = () => {
   })
 }
 
-const setPlayerMusicInfo = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem | null) => {
+const setPlayerMusicInfo = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem | null, isDirectPreview = false) => {
   if (musicInfo) {
     const savedId = musicInfo.id
-    const original = 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo
-    if (original.meta.toggleMusicInfo) musicInfo = { ...original.meta.toggleMusicInfo, id: savedId }
-    setMusicInfo('progress' in musicInfo ? {
-      id: musicInfo.id,
-      pic: musicInfo.metadata.musicInfo.meta.picUrl,
-      name: musicInfo.metadata.musicInfo.name,
-      singer: musicInfo.metadata.musicInfo.singer,
-      album: musicInfo.metadata.musicInfo.meta.albumName ?? '',
-      lrc: null,
-      tlrc: null,
-      rlrc: null,
-      lxlrc: null,
-      rawlrc: null,
-    } : {
-      id: musicInfo.id,
-      pic: musicInfo.meta.picUrl,
-      name: musicInfo.name,
-      singer: musicInfo.singer,
-      album: musicInfo.meta.albumName ?? '',
+    let preferred: LX.Music.MusicInfo
+    if (isDirectPreview) {
+      preferred = getOriginalMusicInfo(musicInfo)
+    } else if ('progress' in musicInfo && (musicInfo.isComplate || musicInfo.downloaded > 0)) {
+      preferred = getDownloadBoundMusicInfo(musicInfo)
+    } else {
+      preferred = getPreferredMusicInfo(musicInfo)
+    }
+    setMusicInfo({
+      id: savedId,
+      pic: preferred.meta.picUrl,
+      name: preferred.name,
+      singer: preferred.singer,
+      album: preferred.meta.albumName ?? '',
       lrc: null,
       tlrc: null,
       rlrc: null,
@@ -181,7 +177,7 @@ const setPlayerMusicInfo = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
  * @param musicInfo 歌曲信息
  * @param isTempPlay 是否临时播放
  */
-export const setPlayMusicInfo = (listId: string | null, musicInfo: LX.Download.ListItem | LX.Music.MusicInfo | null, isTempPlay: boolean = false, alternativeMusicInfos?: LX.Music.MusicInfoOnline[], reason: LX.Player.MusicChangeReason = 'user') => {
+export const setPlayMusicInfo = (listId: string | null, musicInfo: LX.Download.ListItem | LX.Music.MusicInfo | null, isTempPlay: boolean = false, alternativeMusicInfos?: LX.Music.MusicInfoOnline[], reason: LX.Player.MusicChangeReason = 'user', isDirectPreview: boolean = false) => {
   musicInfo = toRaw(musicInfo)
 
   playMusicInfo.listId = listId
@@ -189,9 +185,10 @@ export const setPlayMusicInfo = (listId: string | null, musicInfo: LX.Download.L
   playMusicInfo.versionNotice = undefined
   playMusicInfo.musicInfo = musicInfo
   playMusicInfo.isTempPlay = isTempPlay
+  playMusicInfo.isDirectPreview = isDirectPreview
   playMusicInfo.alternativeMusicInfos = alternativeMusicInfos?.map(info => toRaw(info))
 
-  setPlayerMusicInfo(musicInfo)
+  setPlayerMusicInfo(musicInfo, isDirectPreview)
 
   setProgress(0, 0)
 

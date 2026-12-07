@@ -71,8 +71,11 @@ export const getMusicType = (musicInfo: LX.Music.MusicInfoOnline, type: LX.Quali
 // }
 
 export const createDownloadInfo = (musicInfo: LX.Music.MusicInfoOnline, type: LX.Quality, fileName: string, qualityList: LX.QualityList, listId?: string) => {
-  type = getMusicType(musicInfo, type, qualityList)
-  let ext = getExt(type, musicInfo.source)
+  const target = 'downloadBoundMusicInfo' in musicInfo.meta
+    ? (musicInfo.meta.downloadBoundMusicInfo ?? musicInfo)
+    : (musicInfo.meta.toggleMusicInfo ?? musicInfo)
+  type = getMusicType(target, type, qualityList)
+  let ext = getExt(type, target.source)
   const key = `${musicInfo.id}_${type}_${ext}`
   // if (checkExistList(list, musicInfo, type, ext)) return null
   const downloadInfo: LX.Download.ListItem = {

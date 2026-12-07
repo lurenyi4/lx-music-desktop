@@ -11,6 +11,7 @@ import {
   overwriteListMusics,
 } from '@renderer/store/list/listManage'
 import { LIST_IDS } from '@common/constants'
+import { stripDownloadBinding } from '@common/utils/musicVersion'
 
 export const registerAction = (onListChanged: (listIds: string[]) => void) => {
   return registerListAction(appSetting, onListChanged)
@@ -38,7 +39,7 @@ export const setUpdateTime = (id: string, time: string) => {
 export const addListMusics = async(id: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType?: LX.AddMusicLocationType) => {
   return addListMusicsAction({
     id,
-    musicInfos: unwrapMusicInfos(musicInfos),
+    musicInfos: unwrapMusicInfos(musicInfos).map(stripDownloadBinding),
     addMusicLocationType: addMusicLocationType ?? appSetting['list.addMusicLocationType'],
   })
 }
@@ -47,7 +48,7 @@ export const moveListMusics = async(fromId: string, toId: string, musicInfos: LX
   return moveListMusicsAction({
     fromId,
     toId,
-    musicInfos: unwrapMusicInfos(musicInfos),
+    musicInfos: unwrapMusicInfos(musicInfos).map(stripDownloadBinding),
     addMusicLocationType: addMusicLocationType ?? appSetting['list.addMusicLocationType'],
   })
 }
@@ -86,6 +87,7 @@ export const setTempList = async(id: string, list: LX.Music.MusicInfoOnline[]) =
   await overwriteListMusics({
     listId: LIST_IDS.TEMP,
     musicInfos: list,
+    preserveVersionPreference: tempListMeta.id === id,
   })
   tempListMeta.id = id
 }

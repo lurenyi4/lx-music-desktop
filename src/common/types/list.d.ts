@@ -123,6 +123,8 @@ declare namespace LX {
     interface ListActionMusicOverwrite {
       listId: string
       musicInfos: LX.Music.MusicInfo[]
+      /** Preserve existing manual/legacy version preferences by song id atomically in DB worker. */
+      preserveVersionPreference?: boolean
     }
 
     type ListActionMusicClear = string[]

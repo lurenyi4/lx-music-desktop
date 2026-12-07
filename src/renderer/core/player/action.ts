@@ -17,6 +17,7 @@ import {
 import { queueSession, updateQueueSessionMusic } from '@renderer/store/player/queueSession'
 import { appSetting } from '@renderer/store/setting'
 import { getMusicUrl, getPicPath, getLyricInfo } from '../music/index'
+import { getDownloadBoundMusicInfo, getOriginalMusicInfo, getPreferredMusicInfo } from '../music/version'
 import { writebackToggleMusicInfo } from '../music/toggleWriteback'
 import { filterList } from './utils'
 import { requestMsg } from '@renderer/utils/message'
@@ -29,9 +30,20 @@ import { addDislikeInfo } from '@renderer/core/dislikeList'
 let gettingUrlId = ''
 let musicUrlRequestId = 0
 let playbackEpoch = 0
-const createGettingUrlId = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem) => {
-  const tInfo = 'progress' in musicInfo ? musicInfo.metadata.musicInfo.meta.toggleMusicInfo : musicInfo.meta.toggleMusicInfo
-  return `${musicInfo.id}_${tInfo?.id ?? ''}`
+const resolveActiveMusicTarget = (
+  musicInfo: LX.Music.MusicInfo | LX.Download.ListItem,
+  directPreview: boolean,
+): LX.Music.MusicInfo => {
+  if (directPreview) return getOriginalMusicInfo(musicInfo)
+  if ('progress' in musicInfo && (musicInfo.isComplate || musicInfo.downloaded > 0)) {
+    return getDownloadBoundMusicInfo(musicInfo)
+  }
+  return getPreferredMusicInfo(musicInfo)
+}
+const createGettingUrlId = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, directPreview = Boolean(playMusicInfo.isDirectPreview)) => {
+  const original = getOriginalMusicInfo(musicInfo)
+  const preferred = resolveActiveMusicTarget(musicInfo, directPreview)
+  return `${musicInfo.id}_${preferred.id === original.id ? '' : preferred.id}${directPreview ? '_preview' : ''}`
 }
 const createDelayNextTimeout = (delay: number) => {
   let timeout: NodeJS.Timeout | null
@@ -65,16 +77,16 @@ const { addDelayNextTimeout: addLoadTimeout, clearDelayNextTimeout: clearLoadTim
 /**
  * 检查音乐信息是否已更改
  */
-const diffCurrentMusicInfo = (curMusicInfo: LX.Music.MusicInfo | LX.Download.ListItem): boolean => {
+const diffCurrentMusicInfo = (curMusicInfo: LX.Music.MusicInfo | LX.Download.ListItem, expectedUrlId = createGettingUrlId(curMusicInfo)): boolean => {
   // return curMusicInfo !== playMusicInfo.musicInfo || isPlay.value
-  return gettingUrlId != createGettingUrlId(curMusicInfo) || curMusicInfo.id != playMusicInfo.musicInfo?.id || isPlay.value
+  return gettingUrlId != expectedUrlId || curMusicInfo.id != playMusicInfo.musicInfo?.id || isPlay.value
 }
 
-const isStaleMusicUrlRequest = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, requestId: number): boolean => {
-  return requestId !== musicUrlRequestId || window.lx.isPlayedStop || diffCurrentMusicInfo(musicInfo)
+const isStaleMusicUrlRequest = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, requestId: number, expectedUrlId: string): boolean => {
+  return requestId !== musicUrlRequestId || window.lx.isPlayedStop || diffCurrentMusicInfo(musicInfo, expectedUrlId)
 }
 
-const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, requestId: number, isRefresh = false, isRetryed = false, onResolvedMusicInfo?: (info: LX.Music.MusicInfoOnline) => void): Promise<string | null> => {
+const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, requestId: number, expectedUrlId: string, directPreview: boolean, isRefresh = false, isRetryed = false, onResolvedMusicInfo?: (info: LX.Music.MusicInfoOnline) => void): Promise<string | null> => {
   // this.musicInfo.url = await getMusicPlayUrl(targetSong, type)
   setAllStatus(window.i18n.t('player__getting_url'))
   if (appSetting['player.autoSkipOnError']) addLoadTimeout()
@@ -82,28 +94,29 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
   return getMusicUrl({
     musicInfo,
     isRefresh,
+    directPreview,
     alternativeMusicInfos: musicInfo === playMusicInfo.musicInfo ? playMusicInfo.alternativeMusicInfos : undefined,
     onResolvedMusicInfo,
     onToggleSource(mInfo) {
-      if (isStaleMusicUrlRequest(musicInfo, requestId)) return
+      if (isStaleMusicUrlRequest(musicInfo, requestId, expectedUrlId)) return
       setAllStatus(window.i18n.t('toggle_source_try'))
     },
     onToggleApiSource() {
-      if (isStaleMusicUrlRequest(musicInfo, requestId)) return
+      if (isStaleMusicUrlRequest(musicInfo, requestId, expectedUrlId)) return
       setAllStatus(window.i18n.t('toggle_api_source_try'))
     },
   }).then(url => {
-    if (isStaleMusicUrlRequest(musicInfo, requestId)) return null
+    if (isStaleMusicUrlRequest(musicInfo, requestId, expectedUrlId)) return null
 
     return url
   // eslint-disable-next-line @typescript-eslint/promise-function-async
   }).catch(err => {
     // console.log('err', err.message)
-    if (isStaleMusicUrlRequest(musicInfo, requestId) ||
+    if (isStaleMusicUrlRequest(musicInfo, requestId, expectedUrlId) ||
       err.message == requestMsg.cancelRequest) return null
 
     // 429 不再等待重试同源：音源轮换已在取流链内完成（ADR-0003）
-    if (!isRetryed) return getMusicPlayUrl(musicInfo, requestId, isRefresh, true, onResolvedMusicInfo)
+    if (!isRetryed) return getMusicPlayUrl(musicInfo, requestId, expectedUrlId, directPreview, isRefresh, true, onResolvedMusicInfo)
 
     throw err
   })
@@ -112,12 +125,14 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
 export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh?: boolean) => {
   // if (appSetting['player.autoSkipOnError']) addLoadTimeout()
   clearDelayNextTimeout()
-  if (!diffCurrentMusicInfo(musicInfo)) return
-  gettingUrlId = createGettingUrlId(musicInfo)
+  const directPreview = Boolean(playMusicInfo.isDirectPreview && musicInfo === playMusicInfo.musicInfo)
+  const expectedUrlId = createGettingUrlId(musicInfo, directPreview)
+  if (!diffCurrentMusicInfo(musicInfo, expectedUrlId)) return
+  gettingUrlId = expectedUrlId
   const requestId = ++musicUrlRequestId
   let resolvedMusicInfo: LX.Music.MusicInfoOnline | undefined
-  void getMusicPlayUrl(musicInfo, requestId, isRefresh, false, info => { resolvedMusicInfo = info }).then((url) => {
-    if (!url || isStaleMusicUrlRequest(musicInfo, requestId)) return
+  void getMusicPlayUrl(musicInfo, requestId, expectedUrlId, directPreview, isRefresh, false, info => { resolvedMusicInfo = info }).then((url) => {
+    if (!url || isStaleMusicUrlRequest(musicInfo, requestId, expectedUrlId)) return
     setResource(url)
     // Record the actual source without replacing the saved song or manual version.
     if (resolvedMusicInfo) {
@@ -127,7 +142,7 @@ export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
       playMusicInfo.versionNotice = undefined
     }
   }).catch((err: any) => {
-    if (isStaleMusicUrlRequest(musicInfo, requestId)) return
+    if (isStaleMusicUrlRequest(musicInfo, requestId, expectedUrlId)) return
     console.log(err)
     setAllStatus(err.message)
     window.app_event.error()
@@ -208,15 +223,16 @@ const handlePlay = () => {
 
   if (appSetting['player.togglePlayMethod'] == 'random' && !playMusicInfo.isTempPlay) addPlayedList({ ...(playMusicInfo as LX.Player.PlayMusicInfo) })
 
+  const directPreview = Boolean(playMusicInfo.isDirectPreview)
   setMusicUrl(musicInfo)
 
-  void getPicPath({ musicInfo, listId: playMusicInfo.listId }).then((url: string) => {
+  void getPicPath({ musicInfo, listId: playMusicInfo.listId, directPreview }).then((url: string) => {
     if (!isCurrentMusic(musicInfo) || url == _musicInfo.pic) return
     setMusicInfo({ pic: url })
     window.app_event.picUpdated()
   }).catch(_ => _)
 
-  void getLyricInfo({ musicInfo }).then((lyricInfo) => {
+  void getLyricInfo({ musicInfo, directPreview }).then((lyricInfo) => {
     if (!isCurrentMusic(musicInfo)) return
     setMusicInfo({
       lrc: lyricInfo.lyric,
@@ -443,7 +459,11 @@ const resolveNextPlayMusicInfo = async(
 
 export const playQueueMusic = (playMusicInfo: LX.Player.PlayMusicInfo, reason: LX.Player.MusicChangeReason = 'user') => {
   // pause()
-  setPlayMusicInfo(playMusicInfo.listId, playMusicInfo.musicInfo, playMusicInfo.isTempPlay, playMusicInfo.alternativeMusicInfos, reason)
+  if (playMusicInfo.isDirectPreview) {
+    setPlayMusicInfo(playMusicInfo.listId, playMusicInfo.musicInfo, playMusicInfo.isTempPlay, playMusicInfo.alternativeMusicInfos, reason, true)
+  } else {
+    setPlayMusicInfo(playMusicInfo.listId, playMusicInfo.musicInfo, playMusicInfo.isTempPlay, playMusicInfo.alternativeMusicInfos, reason)
+  }
   handlePlay()
 }
 
@@ -814,12 +834,13 @@ export const handlePlayerPicError = () => {
   const failedUrl = _musicInfo.pic
   setMusicInfo({ pic: null })
   const current = playMusicInfo.musicInfo
-  if (!current || 'progress' in current || current.source !== 'ytm') return
+  const directPreview = Boolean(playMusicInfo.isDirectPreview)
+  if (!current || 'progress' in current || resolveActiveMusicTarget(current, directPreview).source !== 'ytm') return
   const epoch = playbackEpoch
   if (picFallbackEpoch === epoch && picFallbackMusicId === current.id) return
   picFallbackEpoch = epoch
   picFallbackMusicId = current.id
-  void getPicPath({ musicInfo: current, listId: playMusicInfo.listId, isRefresh: true, skipPrimary: true }).then((url: string) => {
+  void getPicPath({ musicInfo: current, listId: playMusicInfo.listId, isRefresh: true, skipPrimary: true, directPreview }).then((url: string) => {
     if (!url || url === failedUrl) return
     if (epoch !== playbackEpoch || !isCurrentMusic(current)) return
     setMusicInfo({ pic: url })

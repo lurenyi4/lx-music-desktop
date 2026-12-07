@@ -57,9 +57,14 @@ export const registerListActionEvent = (sendListAction: (action: LX.Sync.List.Ac
     if (isRemote) return
     await sendListAction({ action: 'list_update_position', data: { position, ids } })
   }
-  const list_music_overwrite = async(listId: string, musicInfos: LX.Music.MusicInfo[], isRemote: boolean = false) => {
+  const list_music_overwrite = async(listId: string, musicInfos: LX.Music.MusicInfo[], isRemote: boolean = false, preserveVersionPreference: boolean = false) => {
     if (isRemote || listId == LIST_IDS.TEMP) return
-    await sendListAction({ action: 'list_music_overwrite', data: { listId, musicInfos } })
+    await sendListAction({
+      action: 'list_music_overwrite',
+      data: preserveVersionPreference
+        ? { listId, musicInfos, preserveVersionPreference }
+        : { listId, musicInfos },
+    })
   }
   const list_music_add = async(id: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType, isRemote: boolean = false) => {
     if (isRemote) return
@@ -149,7 +154,7 @@ export const handleRemoteListAction = async({ action, data }: LX.Sync.List.Actio
       await global.lx.event_list.list_music_update_position(data.listId, data.position, data.ids, true)
       break
     case 'list_music_overwrite':
-      await global.lx.event_list.list_music_overwrite(data.listId, data.musicInfos, true)
+      await global.lx.event_list.list_music_overwrite(data.listId, data.musicInfos, true, data.preserveVersionPreference ?? true)
       break
     case 'list_music_clear':
       await global.lx.event_list.list_music_clear(data, true)

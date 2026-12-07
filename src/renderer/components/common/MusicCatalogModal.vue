@@ -42,6 +42,7 @@ import { useI18n } from '@renderer/plugins/i18n'
 import { sourceNames } from '@renderer/store'
 import { catalogState, catalogActions, playCatalogAt, playCatalogAll, retryCatalogAction } from '@renderer/core/catalog'
 import { assertPlaybackSupport } from '@renderer/core/music/sourceCapabilities'
+import { getPreferredMusicInfo } from '@renderer/core/music/version'
 
 const t = useI18n()
 
@@ -54,7 +55,9 @@ const displayTitle = computed(() => {
 
 const canPlayAll = computed(() => {
   const first = catalogState.list[0]
-  return Boolean(catalogState.target && first && assertPlaybackSupport(first.source))
+  if (!catalogState.target || !first) return false
+  const preferred = getPreferredMusicInfo(first)
+  return assertPlaybackSupport(preferred.source) || (preferred.source !== first.source && assertPlaybackSupport(first.source))
 })
 
 const playCatalogSong = (index: number) => {

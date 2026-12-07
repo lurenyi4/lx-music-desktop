@@ -15,6 +15,7 @@ import type { SongRef } from './sameSong'
 import { hasExactArtistSetMatch, isStrictSameRecording, matchSeed, parseIntervalSec } from './seedMatch'
 import { sameIdentitySimplified, sameWorkSimplified, songRefs, type SongIdentity } from './songIdentity'
 import type { CachedSimilarItem, SimilarCandidateCache } from './similarCache'
+import { getPreferredMusicInfo } from '@renderer/core/music/version'
 import { simplifyForMatch, type RankedYtmTrack, type YtmRawTrack } from './ytmParser'
 
 export type DomesticBridgeProvider = typeof DOMESTIC_ONLINE_SOURCES[number]
@@ -71,7 +72,10 @@ export const verifyYtmPlaybackSupport = <T extends PlayableCandidateLike>(
     addInfo(item.musicInfo)
     for (const alt of item.alternativeMusicInfos ?? []) addInfo(alt)
     for (const src of item.sources) addInfo(src.musicInfo)
-    const playable = allInfos.filter(info => canPlaySource(info.source))
+    const playable = allInfos.filter(info => {
+      const preferred = getPreferredMusicInfo(info)
+      return canPlaySource(preferred.source) || (preferred.source !== info.source && canPlaySource(info.source))
+    })
     if (!playable.length) {
       droppedForPlayback++
       continue

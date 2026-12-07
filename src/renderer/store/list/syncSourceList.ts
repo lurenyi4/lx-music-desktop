@@ -31,7 +31,8 @@ export default async(targetListInfo: LX.List.UserListInfo) => {
   try {
     const list = await fetchList(targetListInfo.id, targetListInfo.source, targetListInfo.sourceListId)
     // 只有歌曲实际落库成功后才记录成功时间；否则下次启动会错误跳过更新。
-    await overwriteListMusics({ listId: targetListInfo.id, musicInfos: list })
+    // 透传 preserveVersionPreference 由 DB worker 原子保留已有手动/遗留换源偏好。
+    await overwriteListMusics({ listId: targetListInfo.id, musicInfos: list, preserveVersionPreference: true })
     const now = Date.now()
     await setListUpdateTime(targetListInfo.id, now)
     await setListUpdateError(targetListInfo.id, null)

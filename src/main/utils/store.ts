@@ -14,17 +14,22 @@ class Store {
   private readonly dirPath: string
   private store: Record<string, any>
 
-  private writeFile() {
+  private writeFile(store: Record<string, any> = this.store) {
     const tempPath = this.filePath + '.' + Math.random().toString().substring(2, 10) + '.temp'
     try {
-      fs.writeFileSync(tempPath, JSON.stringify(this.store, null, '\t'), 'utf8')
+      fs.writeFileSync(tempPath, JSON.stringify(store, null, '\t'), 'utf8')
     } catch (err: any) {
       if (err.code === 'ENOENT') {
         fs.mkdirSync(this.dirPath, { recursive: true })
-        fs.writeFileSync(tempPath, JSON.stringify(this.store, null, '\t'), 'utf8')
+        fs.writeFileSync(tempPath, JSON.stringify(store, null, '\t'), 'utf8')
       } else throw err
     }
-    fs.renameSync(tempPath, this.filePath)
+    try {
+      fs.renameSync(tempPath, this.filePath)
+    } catch (err) {
+      try { fs.unlinkSync(tempPath) } catch {}
+      throw err
+    }
   }
 
   constructor(filePath: string, clearInvalidConfig: boolean = false) {
@@ -58,13 +63,14 @@ class Store {
   }
 
   set(key: string, value: any) {
-    this.store[key] = value
-    this.writeFile()
+    const nextStore = { ...this.store, [key]: value }
+    this.writeFile(nextStore)
+    this.store = nextStore
   }
 
   override(value: Record<string, any>) {
+    this.writeFile(value)
     this.store = value
-    this.writeFile()
   }
 }
 

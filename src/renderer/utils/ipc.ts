@@ -324,6 +324,17 @@ export const getRecommendProfile = async() => {
   return rendererInvoke<string, unknown>(WIN_MAIN_RENDERER_EVENT_NAME.get_data, DATA_KEYS.recommendProfile)
 }
 
+// 跨列表手动换源偏好快照：invoke 读写均提供同步落盘回执，避免单向 send 丢错
+export const saveManualVersionPrefs = async(prefs: unknown): Promise<void> => {
+  await rendererInvoke<{ path: string, data: unknown }>(WIN_MAIN_RENDERER_EVENT_NAME.save_data, {
+    path: DATA_KEYS.manualVersionPrefs,
+    data: prefs,
+  })
+}
+export const getManualVersionPrefs = async(): Promise<unknown> => {
+  return rendererInvoke<string, unknown>(WIN_MAIN_RENDERER_EVENT_NAME.get_data, DATA_KEYS.manualVersionPrefs)
+}
+
 
 export const getSystemFonts = async() => {
   return rendererInvoke<string[]>(CMMON_EVENT_NAME.get_system_fonts).catch(() => {

@@ -6,7 +6,7 @@ import { addHistoryWord } from '@renderer/store/search/action'
 // import { useI18n } from '@renderer/plugins/i18n'
 // import { } from '@renderer/store/search/state'
 import { search as searchMusic, listInfos, type ListInfo } from '@renderer/store/search/music'
-import { assertPlaybackSupport } from '@renderer/core/music/sourceCapabilities'
+import { canPlayMusicInfo } from '@renderer/core/music/sourceCapabilities'
 
 export type SearchSource = LX.OnlineSource | 'all'
 
@@ -48,7 +48,7 @@ export default () => {
   const handlePlayList = async(index: number) => {
     let targetSong = listInfo.value.list[index]
 
-    if (!assertPlaybackSupport(targetSong.source)) return
+    if (!canPlayMusicInfo(targetSong)) return
 
     const defaultListMusics = await getListMusics(LIST_IDS.DEFAULT)
 

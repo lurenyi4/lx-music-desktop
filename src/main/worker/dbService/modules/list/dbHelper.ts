@@ -151,13 +151,11 @@ export const insertMusicInfoListAndRefreshOrder = (list: LX.DBService.MusicInfo[
  * 批量更新歌曲
  * @param list
  */
-export const updateMusicInfos = (list: LX.DBService.MusicInfo[]) => {
+export const updateMusicInfos = (list: LX.DBService.MusicInfo[]): boolean[] => {
   const musicInfoUpdateStatement = createMusicInfoUpdateStatement()
   const db = getDB()
-  db.transaction((musics: LX.DBService.MusicInfo[]) => {
-    for (const music of musics) {
-      musicInfoUpdateStatement.run(music)
-    }
+  return db.transaction((musics: LX.DBService.MusicInfo[]) => {
+    return musics.map(music => musicInfoUpdateStatement.run(music).changes > 0)
   })(list)
 }
 

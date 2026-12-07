@@ -1,6 +1,6 @@
 // import { updateListMusicsPosition } from '@renderer/store/list/action'
 import { ref, nextTick } from '@common/utils/vueTools'
-import { createManualVersion } from '@renderer/core/music/version'
+import { confirmManualVersion } from '@renderer/core/music/manualVersionStore'
 import { restartSelectedVersion } from '@renderer/core/player'
 import { updateListMusics } from '@renderer/store/list/action'
 import { playMusicInfo } from '@renderer/store/player/state'
@@ -32,9 +32,9 @@ export default (props, list) => {
       return
     }
     // Keep the collection item, position and identity; only persist the chosen version.
-    const updated = createManualVersion(original, toggleMusicInfo)
+    let updated
     try {
-      await updateListMusics([{ id: props.listId, musicInfo: updated }])
+      updated = await confirmManualVersion(props.listId, original, toggleMusicInfo, updateListMusics)
     } catch (err) {
       console.warn('[useMusicToggle] 保存手动版本失败', err)
       return
