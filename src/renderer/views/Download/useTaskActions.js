@@ -8,6 +8,7 @@ import { checkPath } from '@common/utils/nodejs'
 import { toOldMusicInfo } from '@renderer/utils/index'
 import { startDownloadTasks, pauseDownloadTasks, removeDownloadTasks } from '@renderer/store/download/action'
 import { openDirInExplorer } from '@renderer/utils/ipc'
+import { getDownloadBoundMusicInfo } from '@renderer/core/music/version'
 
 export default ({ list, selectedList, removeAllSelect }) => {
   const router = useRouter()
@@ -25,7 +26,7 @@ export default ({ list, selectedList, removeAllSelect }) => {
 
   const handleOpenMusicDetail = index => {
     const task = list.value[index]
-    const mInfo = toOldMusicInfo(task.metadata.musicInfo)
+    const mInfo = toOldMusicInfo(getDownloadBoundMusicInfo(task))
     const url = musicSdk[mInfo.source]?.getMusicDetailPageUrl?.(mInfo)
     if (!url) return
     openUrl(url)

@@ -27,7 +27,7 @@
                   <h3 :class="$style.text">{{ item.name }} - {{ item.singer }}</h3>
                   <h3 v-if="item.meta.albumName" :class="[$style.text, $style.albumName]">{{ item.meta.albumName }}</h3>
                 </div>
-                <div :class="$style.source">{{ item.source }}</div>
+                <div :class="$style.source">{{ getPreferredSource(item) }}</div>
               </li>
             </ul>
           </div>
@@ -41,6 +41,7 @@
 import { debounce } from '@common/utils'
 import { clipboardReadText } from '@common/utils/electron'
 import { toRaw } from '@common/utils/vueTools'
+import { getPreferredMusicInfo } from '@renderer/core/music/version'
 
 export default {
   props: {
@@ -117,6 +118,9 @@ export default {
     window.key_event.off('key_mod+f_down', this.handle_key_mod_f_down)
   },
   methods: {
+    getPreferredSource(item) {
+      return getPreferredMusicInfo(item).source
+    },
     init() {
       if (!this.visible) return
       this.handleSearch()

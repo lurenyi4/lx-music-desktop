@@ -2,6 +2,7 @@ import { computed, ref, shallowReactive, reactive, nextTick } from '@common/util
 import musicSdk from '@renderer/utils/musicSdk'
 import { useI18n } from '@renderer/plugins/i18n'
 import { hasDislike } from '@renderer/core/dislikeList'
+import { getPreferredMusicInfo } from '@renderer/core/music/version'
 
 export default ({
   assertApiSupport,
@@ -105,7 +106,8 @@ export default ({
   })
 
   const showMenu = (event, musicInfo) => {
-    itemMenuControl.sourceDetail = !!musicSdk[musicInfo.source]?.getMusicDetailPageUrl
+    const preferred = getPreferredMusicInfo(musicInfo)
+    itemMenuControl.sourceDetail = !!musicSdk[preferred.source]?.getMusicDetailPageUrl
     // itemMenuControl.play =
     //   itemMenuControl.playLater =
     itemMenuControl.download = canDirectDownload

@@ -43,7 +43,7 @@
           </div>
           <div class="list-item-cell auto name" :aria-label="item.name">
             <span class="select name">{{ item.name }}</span>
-            <span v-if="isShowSource" class="no-select label-source">{{ item.source }}</span>
+            <span v-if="isShowSource" class="no-select label-source">{{ getPreferredSource(item) }}</span>
           </div>
           <div class="list-item-cell" style="flex: 0 0 22%;"><common-catalog-link :music="item" kind="artist" /></div>
           <div class="list-item-cell" style="flex: 0 0 22%;"><common-catalog-link :music="item" kind="album" /></div>
@@ -75,7 +75,7 @@
           </div>
           <div class="list-item-cell auto name">
             <span class="select name" :aria-label="item.name">{{ item.name }}</span>
-            <span v-if="isShowSource" class="no-select label-source">{{ item.source }}</span>
+            <span v-if="isShowSource" class="no-select label-source">{{ getPreferredSource(item) }}</span>
           </div>
           <div class="list-item-cell" style="flex: 0 0 25%;"><common-catalog-link :music="item" kind="artist" /></div>
           <div class="list-item-cell" style="flex: 0 0 28%;"><common-catalog-link :music="item" kind="album" /></div>
@@ -107,6 +107,7 @@
 import { clipboardWriteText } from '@common/utils/electron'
 import { assertApiSupport } from '@renderer/store/utils'
 import { canDirectDownload, canPlayMusicInfo } from '@renderer/core/music/sourceCapabilities'
+import { getPreferredMusicInfo } from '@renderer/core/music/version'
 import SearchList from './components/SearchList.vue'
 import MusicSortModal from './components/MusicSortModal.vue'
 import MusicToggleModal from './components/MusicToggleModal.vue'
@@ -302,6 +303,7 @@ export default {
     const scrollToTop = () => {
       listRef.value.scrollTo(0, true)
     }
+    const getPreferredSource = (item) => getPreferredMusicInfo(item).source
 
     return {
       listItemHeight,
@@ -352,6 +354,7 @@ export default {
 
       saveListPosition,
       isShowSource,
+      getPreferredSource,
       handleRestoreScroll,
 
       actionButtonsVisible,

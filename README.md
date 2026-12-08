@@ -58,6 +58,12 @@ npm run dev
 
 软件变化请查看[更新日志](https://github.com/lyswhut/lx-music-desktop/blob/master/CHANGELOG.md)。
 
+架构与协作决策记录（ADR）：
+- [0001-explore-radio-state-machine.md](docs/adr/0001-explore-radio-state-machine.md)
+- [0002-user-profile-behavior-signals.md](docs/adr/0002-user-profile-behavior-signals.md)
+- [0003-playback-fallback-chain.md](docs/adr/0003-playback-fallback-chain.md)
+- [ADR-0004-lightweight-delivery-without-triad.md](docs/adr/ADR-0004-lightweight-delivery-without-triad.md)
+
 软件下载请查看 [GitHub Releases](https://github.com/lyswhut/lx-music-desktop/releases)。
 
 使用常见问题请参阅[桌面版常见问题](https://lyswhut.github.io/lx-music-doc/desktop/faq)。

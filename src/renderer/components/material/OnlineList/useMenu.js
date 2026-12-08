@@ -73,7 +73,8 @@ export default ({
   })
 
   const showMenu = (event, musicInfo) => {
-    itemMenuControl.sourceDetail = !!musicSdk[musicInfo.source]?.getMusicDetailPageUrl
+    const preferred = getPreferredMusicInfo(musicInfo)
+    itemMenuControl.sourceDetail = !!musicSdk[preferred.source]?.getMusicDetailPageUrl
     // this.listMenu.itemMenuControl.play =
     //   this.listMenu.itemMenuControl.playLater =
     itemMenuControl.download = canDirectDownload
@@ -83,7 +84,6 @@ export default ({
     itemMenuControl.dislike = !hasDislike(musicInfo)
 
     if (props.checkApiSource) {
-      const preferred = getPreferredMusicInfo(musicInfo)
       itemMenuControl.playLater =
       itemMenuControl.play =
         assertPlaybackSupport(preferred.source) ||

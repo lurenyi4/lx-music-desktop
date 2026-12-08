@@ -2,6 +2,7 @@ import { computed, ref, shallowReactive, reactive, nextTick } from '@common/util
 import musicSdk from '@renderer/utils/musicSdk'
 import { useI18n } from '@renderer/plugins/i18n'
 import { DOWNLOAD_STATUS } from '@common/constants'
+import { getDownloadBoundMusicInfo } from '@renderer/core/music/version'
 
 export default ({
   handleStartTask,
@@ -80,7 +81,8 @@ export default ({
   })
 
   const showMenu = (event, taskInfo) => {
-    itemMenuControl.sourceDetail = !!musicSdk[taskInfo.metadata.musicInfo.source]?.getMusicDetailPageUrl
+    const bound = getDownloadBoundMusicInfo(taskInfo)
+    itemMenuControl.sourceDetail = !!musicSdk[bound.source]?.getMusicDetailPageUrl
 
     if (taskInfo.isComplate) {
       itemMenuControl.play =

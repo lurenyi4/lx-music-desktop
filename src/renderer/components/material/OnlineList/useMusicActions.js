@@ -7,6 +7,7 @@ import { playNext } from '@renderer/core/player'
 import { playMusicInfo } from '@renderer/store/player/state'
 import { dialog } from '@renderer/plugins/Dialog'
 import { useI18n } from '@renderer/plugins/i18n'
+import { getPreferredMusicInfo } from '@renderer/core/music/version'
 
 
 export default ({ props }) => {
@@ -24,7 +25,7 @@ export default ({ props }) => {
   }
 
   const handleOpenMusicDetail = index => {
-    const minfo = props.list[index]
+    const minfo = getPreferredMusicInfo(props.list[index])
     const url = musicSdk[minfo.source]?.getMusicDetailPageUrl?.(toOldMusicInfo(minfo))
     if (!url) return
     openUrl(url)

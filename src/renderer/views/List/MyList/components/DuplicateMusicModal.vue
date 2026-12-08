@@ -13,7 +13,7 @@
           <h3 :class="$style.text" :aria-label="`${item.musicInfo.name} - ${item.musicInfo.singer}`">{{ item.musicInfo.name }} - {{ item.musicInfo.singer }}</h3>
           <h3 v-if="item.musicInfo.meta.albumName" :class="[$style.text, $style.albumName]" :aria-label="item.musicInfo.meta.albumName">{{ item.musicInfo.meta.albumName }}</h3>
         </div>
-        <div :class="$style.label">{{ item.musicInfo.source }}</div>
+        <div :class="$style.label">{{ getPreferredSource(item.musicInfo) }}</div>
         <div :class="$style.label">{{ item.musicInfo.interval }}</div>
         <div :class="$style.btns">
           <button type="button" :class="$style.btn" @click="handlePlay(index)">
@@ -44,6 +44,7 @@ import { appSetting } from '@renderer/store/setting'
 import { getFontSizeWithScreen } from '@renderer/utils'
 import { LIST_IDS } from '@common/constants'
 import { useI18n } from '@root/lang'
+import { getPreferredMusicInfo } from '@renderer/core/music/version'
 
 export default {
   props: {
@@ -98,6 +99,8 @@ export default {
       }
     })
 
+    const getPreferredSource = (musicInfo) => getPreferredMusicInfo(musicInfo).source
+
     return {
       listItemHeight,
       duplicateList,
@@ -105,6 +108,7 @@ export default {
       handleRemove,
       handlePlay,
       listName,
+      getPreferredSource,
     }
   },
 }

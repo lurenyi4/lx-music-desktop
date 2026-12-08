@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { computed } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   MAX_MANUAL_VERSION_TS,
@@ -852,5 +853,39 @@ describe('L3 seeded randomized property tests: Fake data.json + Fake single-thre
         }
       }
     }
+  })
+
+  it('UI source tags resolve reactive preferred source (wy -> ytm -> restore wy) instead of stale item.source', () => {
+    const wySong = makeSong('wy_999', 'wy')
+    const ytmSong = makeSong('ytm_abc', 'ytm')
+    const displayedSource = computed(() => getPreferredMusicInfo(wySong).source)
+
+    expect(displayedSource.value).toBe('wy')
+
+    const switched = createManualVersion(wySong, ytmSong)
+    setManualVersionPreference(switched)
+    expect(displayedSource.value).toBe('ytm')
+
+    const restored = createManualVersion(switched, wySong)
+    setManualVersionPreference(restored)
+    expect(displayedSource.value).toBe('wy')
+
+    // Ensure list & modal templates do not regress back to raw item.source display
+    const repoRoot = path.resolve(__dirname, '../../../../')
+    const musicListVue = fs.readFileSync(path.join(repoRoot, 'src/renderer/views/List/MusicList/index.vue'), 'utf8')
+    expect(musicListVue).not.toContain('{{ item.source }}')
+    expect(musicListVue).toContain('{{ getPreferredSource(item) }}')
+
+    const onlineListVue = fs.readFileSync(path.join(repoRoot, 'src/renderer/components/material/OnlineList/index.vue'), 'utf8')
+    expect(onlineListVue).not.toContain('sourceNames[item.source]')
+    expect(onlineListVue).toContain('sourceNames[getPreferredSource(item)]')
+
+    const searchListVue = fs.readFileSync(path.join(repoRoot, 'src/renderer/views/List/MusicList/components/SearchList.vue'), 'utf8')
+    expect(searchListVue).not.toContain('{{ item.source }}')
+    expect(searchListVue).toContain('{{ getPreferredSource(item) }}')
+
+    const duplicateModalVue = fs.readFileSync(path.join(repoRoot, 'src/renderer/views/List/MyList/components/DuplicateMusicModal.vue'), 'utf8')
+    expect(duplicateModalVue).not.toContain('{{ item.musicInfo.source }}')
+    expect(duplicateModalVue).toContain('{{ getPreferredSource(item.musicInfo) }}')
   })
 })

@@ -9,6 +9,7 @@ import { formatMusicName, toOldMusicInfo } from '@renderer/utils/index'
 import { addDislikeInfo, hasDislike } from '@renderer/core/dislikeList'
 import { playNext } from '@renderer/core/player'
 import { playMusicInfo } from '@renderer/store/player/state'
+import { getPreferredMusicInfo } from '@renderer/core/music/version'
 
 
 export default ({ props, list, selectedList, removeAllSelect }) => {
@@ -26,8 +27,8 @@ export default ({ props, list, selectedList, removeAllSelect }) => {
   }
 
   const handleOpenMusicDetail = index => {
-    const minfo = list.value[index]
-    const url = musicSdk[minfo.source]?.getMusicDetailPageUrl(toOldMusicInfo(minfo))
+    const minfo = getPreferredMusicInfo(list.value[index])
+    const url = musicSdk[minfo.source]?.getMusicDetailPageUrl?.(toOldMusicInfo(minfo))
     if (!url) return
     openUrl(url)
   }
