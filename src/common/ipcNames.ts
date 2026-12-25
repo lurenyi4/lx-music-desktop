@@ -104,6 +104,11 @@ const modules = {
 
     import_user_api: 'import_user_api',
     remove_user_api: 'remove_user_api',
+    export_user_api_script: 'export_user_api_script',
+    get_portable_user_apis: 'get_portable_user_apis',
+    import_portable_user_apis: 'import_portable_user_apis',
+    user_api_list_change: 'user_api_list_change',
+    manual_version_prefs_change: 'manual_version_prefs_change',
     set_user_api: 'set_user_api',
     set_user_api_backups: 'set_user_api_backups',
     get_user_api_list: 'get_user_api_list',

@@ -6,6 +6,7 @@ import { getListMusics, updateUserList, addListMusics, overwriteListMusics, crea
 import { defaultList, loveList, userLists } from '@renderer/store/list/state'
 import useImportTip from '@renderer/utils/compositions/useImportTip'
 import { dialog } from '@renderer/plugins/Dialog'
+import { buildImportedUserListUpdate } from '@renderer/utils/backupInterop'
 
 
 export default () => {
@@ -73,16 +74,10 @@ export default () => {
               break
             default:
               void updateUserList([
-                {
-                  name: listData.name,
-                  id: listData.id,
-                  source: (listData as LX.List.UserListInfo).source,
-                  sourceListId: (listData as LX.List.UserListInfo).sourceListId,
-                  locationUpdateTime: (targetList as LX.List.UserListInfo).locationUpdateTime,
-                  cover: (listData as LX.List.UserListInfo).cover,
-                  desc: (listData as LX.List.UserListInfo).desc,
-                  author: (listData as LX.List.UserListInfo).author,
-                },
+                buildImportedUserListUpdate(
+                  listData as LX.List.UserListInfo,
+                  targetList as LX.List.UserListInfo,
+                ),
               ])
               break
           }

@@ -73,6 +73,7 @@ vi.mock('@renderer/utils/ipc', () => ({
     return () => { mocks.statusListener = null }
   },
   onShowUserApiUpdateAlert: () => vi.fn(),
+  onUserApiListChange: () => vi.fn(),
   getUserApiList: async() => mocks.apis,
   sendUserApiRequest: mocks.request,
   userApiRequestCancel: mocks.cancel,

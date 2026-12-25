@@ -71,4 +71,7 @@ export const File = {
 export const FeaturesList = [
   'list',
   'dislike',
+  'userApi',
+  'setting',
+  'manualVersion',
 ] as const

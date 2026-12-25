@@ -159,17 +159,23 @@ const handleStartServer = async(port = 9527, ip = '0.0.0.0') => await new Promis
     socket.moduleReadys = {
       list: false,
       dislike: false,
+      userApi: false,
+      setting: false,
+      manualVersion: false,
     }
     socket.feature = {
       list: false,
       dislike: false,
+      userApi: false,
+      setting: false,
+      manualVersion: false,
     }
     socket.on('pong', () => {
       socket.isAlive = true
     })
 
     // const events = new Map<keyof ActionsType, Array<(err: Error | null, data: LX.Sync.ActionSyncType[keyof LX.Sync.ActionSyncType]) => void>>()
-    // const events = new Map<keyof LX.Sync.ActionSyncType, Array<(err: Error | null, data: LX.Sync.ActionSyncType[keyof LX.Sync.ActionSyncType]) => void>>()
+    // const events = new Map<keyof LX.Sync.ActionSyncType, Array<(data: LX.Sync.ActionSyncType[keyof LX.Sync.ActionSyncType]) => void>>()
     // let events: Partial<{ [K in keyof LX.Sync.ActionSyncType]: Array<(data: LX.Sync.ActionSyncType[K]) => void> }> = {}
     let closeEvents: Array<(err: Error) => (void | Promise<void>)> = []
     let disconnected = false
@@ -201,6 +207,9 @@ const handleStartServer = async(port = 9527, ip = '0.0.0.0') => await new Promis
     socket.remote = msg2call.remote
     socket.remoteQueueList = msg2call.createQueueRemote('list')
     socket.remoteQueueDislike = msg2call.createQueueRemote('dislike')
+    socket.remoteQueueUserApi = msg2call.createQueueRemote('userApi')
+    socket.remoteQueueSetting = msg2call.createQueueRemote('setting')
+    socket.remoteQueueManualVersion = msg2call.createQueueRemote('manualVersion')
     socket.addEventListener('message', ({ data }) => {
       if (typeof data != 'string') return
       void decryptMsg(socket.keyInfo, data).then((data) => {

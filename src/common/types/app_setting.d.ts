@@ -491,6 +491,16 @@ declare global {
       'list.isShowSource': boolean
 
       /**
+       * 是否显示歌曲专辑名称（与移动版便携设置对齐）
+       */
+      'list.isShowAlbumName': boolean
+
+      /**
+       * 是否显示歌曲时长（与移动版便携设置对齐）
+       */
+      'list.isShowInterval': boolean
+
+      /**
        * 是否自动恢复列表滚动位置（仅对我的列表有效）
        */
       'list.isSaveScrollLocation': boolean

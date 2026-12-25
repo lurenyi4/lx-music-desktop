@@ -55,8 +55,9 @@ const toRecordFromConfirmed = (updated: ConfirmedManualVersion): ManualVersionRe
 
 const buildPayloadFromMap = (entries: ReadonlyMap<string, ManualVersionRecord>): ManualVersionPrefsPayload => {
   const records: Record<string, ManualVersionRecord> = {}
-  for (const [id, rec] of entries) {
-    records[id] = rec
+  for (const id of Array.from(entries.keys()).sort()) {
+    const rec = entries.get(id)
+    if (rec) records[id] = rec
   }
   return { version: 1, records }
 }
@@ -233,6 +234,34 @@ export const planRemoteManualVersionReconcile = (
     const current = updates.get(item.id) ?? manualVersionPrefs.get(item.id)
     if (!current || compareManualVersionChoice(normalized, current) > 0) {
       updates.set(item.id, normalized)
+    }
+  }
+  if (!updates.size) return null
+  const next = new Map(manualVersionPrefs)
+  for (const [id, rec] of updates) next.set(id, rec)
+  return {
+    payload: buildPayloadFromMap(next),
+    updates,
+  }
+}
+
+/** Plan reconciled updates from a ManualVersionPrefsPayload (backup import or remote sync); returns null if unchanged. */
+export const planPayloadManualVersionMerge = (
+  raw: unknown,
+): { payload: ManualVersionPrefsPayload, updates: Map<string, ManualVersionRecord> } | null => {
+  if (!isPlainObject(raw) || raw.version !== 1 || !isPlainObject(raw.records)) return null
+  const updates = new Map<string, ManualVersionRecord>()
+  for (const [originalId, entry] of Object.entries(raw.records)) {
+    const decoded = decodeManualVersionRecord(originalId, entry)
+    if (!decoded) continue
+    const normalized: ManualVersionRecord = {
+      toggleMusicInfo: decoded.toggleMusicInfo == null ? null : unwrapMusicInfo(decoded.toggleMusicInfo),
+      updatedAt: decoded.updatedAt,
+    }
+    advanceManualVersionClock(normalized.updatedAt)
+    const current = updates.get(originalId) ?? manualVersionPrefs.get(originalId)
+    if (!current || compareManualVersionChoice(normalized, current) > 0) {
+      updates.set(originalId, normalized)
     }
   }
   if (!updates.size) return null
