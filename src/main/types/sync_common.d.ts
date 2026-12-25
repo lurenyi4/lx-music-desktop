@@ -44,6 +44,48 @@ declare namespace LX {
       dislike_sync_finished: () => void
     }>
     type ClientSyncHandlerDislikeActions<Socket> = WarpSyncHandlerActions<Socket, ClientSyncDislikeActions>
+
+    type ServerSyncUserApiActions = WarpPromiseRecord<{
+      onUserApiSyncAction: (action: LX.Sync.UserApi.ActionUserApi) => void
+    }>
+    type ServerSyncHandlerUserApiActions<Socket> = WarpSyncHandlerActions<Socket, ServerSyncUserApiActions>
+
+    type ClientSyncUserApiActions = WarpPromiseRecord<{
+      onUserApiSyncAction: (action: LX.Sync.UserApi.ActionUserApi) => void
+      user_api_sync_get_md5: () => string
+      user_api_sync_get_data: () => LX.Sync.UserApi.SyncData
+      user_api_sync_set_data: (data: LX.Sync.UserApi.SyncData) => void
+      user_api_sync_finished: () => void
+    }>
+    type ClientSyncHandlerUserApiActions<Socket> = WarpSyncHandlerActions<Socket, ClientSyncUserApiActions>
+
+    type ServerSyncSettingActions = WarpPromiseRecord<{
+      onSettingSyncAction: (action: LX.Sync.Setting.ActionSetting) => void
+    }>
+    type ServerSyncHandlerSettingActions<Socket> = WarpSyncHandlerActions<Socket, ServerSyncSettingActions>
+
+    type ClientSyncSettingActions = WarpPromiseRecord<{
+      onSettingSyncAction: (action: LX.Sync.Setting.ActionSetting) => void
+      setting_sync_get_md5: () => string
+      setting_sync_get_data: () => LX.Sync.Setting.SyncData
+      setting_sync_set_data: (data: LX.Sync.Setting.SyncData) => void
+      setting_sync_finished: () => void
+    }>
+    type ClientSyncHandlerSettingActions<Socket> = WarpSyncHandlerActions<Socket, ClientSyncSettingActions>
+
+    type ServerSyncManualVersionActions = WarpPromiseRecord<{
+      onManualVersionSyncAction: (action: LX.Sync.ManualVersion.ActionManualVersion) => void
+    }>
+    type ServerSyncHandlerManualVersionActions<Socket> = WarpSyncHandlerActions<Socket, ServerSyncManualVersionActions>
+
+    type ClientSyncManualVersionActions = WarpPromiseRecord<{
+      onManualVersionSyncAction: (action: LX.Sync.ManualVersion.ActionManualVersion) => void
+      manual_version_sync_get_md5: () => string
+      manual_version_sync_get_data: () => LX.Sync.ManualVersion.SyncData
+      manual_version_sync_set_data: (data: LX.Sync.ManualVersion.SyncData) => void
+      manual_version_sync_finished: () => void
+    }>
+    type ClientSyncHandlerManualVersionActions<Socket> = WarpSyncHandlerActions<Socket, ClientSyncManualVersionActions>
   }
 }
 

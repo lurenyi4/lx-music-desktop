@@ -1,16 +1,16 @@
 import { LIST_IDS } from '@common/constants'
 
-// 构建列表信息对象，用于统一字段位置顺序
-export const buildUserListInfoFull = ({ id, name, source, sourceListId, list, locationUpdateTime, cover, desc, author }: LX.List.UserListInfoFull) => {
+// 构建列表信息对象，用于统一字段位置顺序（与移动版保持完全一致以确保 MD5 命中）
+export const buildUserListInfoFull = ({ id, name, source, sourceListId, list, locationUpdateTime, cover = null, desc = null, author = null }: LX.List.UserListInfoFull) => {
   return {
     id,
     name,
     source,
     sourceListId,
     locationUpdateTime,
-    cover,
-    desc,
-    author,
+    cover: cover ?? null,
+    desc: desc ?? null,
+    author: author ?? null,
     list,
   }
 }

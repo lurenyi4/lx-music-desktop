@@ -88,9 +88,21 @@ export const deleteUserLists = (listIds: string[]) => {
 export const updateUserLists = (lists: LX.DBService.UserListInfo[]) => {
   const db = getDB()
   const listUpdateStatement = createListUpdateStatement()
+  const selectMetaStatement = db.prepare<[string], { cover: string | null, desc: string | null, author: string | null }>('SELECT "cover", "desc", "author" FROM "main"."my_list" WHERE "id"=?')
   db.transaction((lists: LX.DBService.UserListInfo[]) => {
-    // 兼容远程同步等场景下未携带新元数据字段的对象，避免 named parameter 缺失报错
-    for (const list of lists) listUpdateStatement.run({ ...list, cover: list.cover ?? null, desc: list.desc ?? null, author: list.author ?? null })
+    // 兼容远程同步等场景下未携带新元数据字段的对象：未显式传入的字段保留数据库已有值，避免覆盖为 null
+    for (const list of lists) {
+      const hasCover = Object.prototype.hasOwnProperty.call(list, 'cover') && list.cover !== undefined
+      const hasDesc = Object.prototype.hasOwnProperty.call(list, 'desc') && list.desc !== undefined
+      const hasAuthor = Object.prototype.hasOwnProperty.call(list, 'author') && list.author !== undefined
+      const existing = (!hasCover || !hasDesc || !hasAuthor) ? selectMetaStatement.get(list.id) : undefined
+      listUpdateStatement.run({
+        ...list,
+        cover: hasCover ? list.cover : (existing?.cover ?? null),
+        desc: hasDesc ? list.desc : (existing?.desc ?? null),
+        author: hasAuthor ? list.author : (existing?.author ?? null),
+      })
+    }
   })(lists)
 }
 

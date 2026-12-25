@@ -2,11 +2,16 @@ name: Build
 
 on:
   push:
-    branches:
-      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 env:
   IS_CI: 'true'
+  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
 jobs:
   validate:

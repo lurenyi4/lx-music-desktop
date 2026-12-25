@@ -1,6 +1,6 @@
 import { onBeforeUnmount, watch } from '@common/utils/vueTools'
 import { useI18n } from '@renderer/plugins/i18n'
-import { onUserApiStatus, getUserApiList, sendUserApiRequest as sendUserApiRequestRemote, userApiRequestCancel, onShowUserApiUpdateAlert } from '@renderer/utils/ipc'
+import { onUserApiStatus, onUserApiListChange, getUserApiList, sendUserApiRequest as sendUserApiRequestRemote, userApiRequestCancel, onShowUserApiUpdateAlert } from '@renderer/utils/ipc'
 import { openUrl } from '@common/utils/electron'
 import { apiSource, qualityList, userApi } from '@renderer/store'
 import { appSetting } from '@renderer/store/setting'
@@ -199,9 +199,14 @@ export default () => {
     }
   })
 
+  const rUserApiListChange = onUserApiListChange(({ params: list }) => {
+    userApi.list = list
+  })
+
   onBeforeUnmount(() => {
     rUserApiStatus()
     rUserApiShowUpdateAlert()
+    rUserApiListChange()
   })
 
   return async() => {

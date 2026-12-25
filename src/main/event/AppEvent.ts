@@ -23,22 +23,24 @@ export class Event extends EventEmitter {
    * 已更新的配置
    * @param keys 已更新配置的key
    * @param setting 已更新配置
+   * @param isRemote 是否由远端同步触发
    */
-  updated_config(keys: Array<keyof LX.AppSetting>, setting: Partial<LX.AppSetting>) {
-    this.emit('updated_config', keys, setting)
+  updated_config(keys: Array<keyof LX.AppSetting>, setting: Partial<LX.AppSetting>, isRemote: boolean = false) {
+    this.emit('updated_config', keys, setting, isRemote)
   }
 
   /**
    * 更新配置
    * @param setting 新设置
+   * @param isRemote 是否由远端同步触发
    */
-  update_config(setting: Partial<LX.AppSetting>) {
+  update_config(setting: Partial<LX.AppSetting>, isRemote: boolean = false) {
     const { setting: newSetting, updatedSettingKeys, updatedSetting } = updateSetting(setting)
     global.lx.appSetting = newSetting
     if (!updatedSettingKeys.length) return
     this.emit('update_config', newSetting)
     // console.log(updatedSetting)
-    this.updated_config(updatedSettingKeys, updatedSetting)
+    this.updated_config(updatedSettingKeys, updatedSetting, isRemote)
   }
 
   system_theme_change(isDark: boolean) {

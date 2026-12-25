@@ -1,8 +1,12 @@
 import { WIN_MAIN_RENDERER_EVENT_NAME } from '@common/ipcNames'
 import { mainHandle } from '@common/mainIpc'
+import type { PortableUserApiItem, PortableUserApiSelection, PortableUserApiSyncData } from '@common/utils/userApiPortable'
 import {
   getApiList,
+  getApiScript,
+  getPortableUserApiSyncData,
   importApi,
+  importPortableUserApis,
   removeApi,
   setApi,
   setBackups,
@@ -20,6 +24,24 @@ export default () => {
 
   mainHandle<string[], LX.UserApi.UserApiInfo[]>(WIN_MAIN_RENDERER_EVENT_NAME.remove_user_api, async({ params: apiIds }) => {
     return removeApi(apiIds)
+  })
+
+  mainHandle<string, string>(WIN_MAIN_RENDERER_EVENT_NAME.export_user_api_script, async({ params: apiId }) => {
+    return getApiScript(apiId)
+  })
+
+  mainHandle<PortableUserApiSyncData>(WIN_MAIN_RENDERER_EVENT_NAME.get_portable_user_apis, async() => {
+    return getPortableUserApiSyncData()
+  })
+
+  mainHandle<{
+    apis: PortableUserApiItem[]
+    selection?: PortableUserApiSelection
+  }, {
+    apiList: LX.UserApi.UserApiInfo[]
+    remapped: { apiSource?: string, apiSourceBackups: string[] }
+  }>(WIN_MAIN_RENDERER_EVENT_NAME.import_portable_user_apis, async({ params: { apis, selection } }) => {
+    return importPortableUserApis(apis, selection)
   })
 
   mainHandle<LX.UserApi.UserApiSetApiParams>(WIN_MAIN_RENDERER_EVENT_NAME.set_user_api, async({ params: apiId }) => {
@@ -55,5 +77,8 @@ export const sendStatusChange = (status: LX.UserApi.UserApiStatus) => {
 }
 export const sendShowUpdateAlert = (info: LX.UserApi.UserApiUpdateInfo) => {
   sendEvent(WIN_MAIN_RENDERER_EVENT_NAME.user_api_show_update_alert, info)
+}
+export const sendUserApiListChange = (list: LX.UserApi.UserApiInfo[]) => {
+  sendEvent(WIN_MAIN_RENDERER_EVENT_NAME.user_api_list_change, list)
 }
 

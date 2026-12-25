@@ -13,7 +13,7 @@ export default () => {
       setTimeout(() => {
         if (listRef.value) listRef.value.scrollToTop()
       })
-    })
+    }).catch(() => {})
   }
 
   const handlePlayList = (index: number) => {
