@@ -47,11 +47,14 @@ const options = {
     './licenses',
   ],
   publish: [
-    {
-      provider: 'github',
-      owner: 'lyswhut',
-      repo: 'lx-music-desktop',
-    },
+    (() => {
+      const [owner, repo] = (process.env.GITHUB_REPOSITORY || 'lurenyi4/lx-music-desktop').split('/')
+      return {
+        provider: 'github',
+        owner: owner || 'lurenyi4',
+        repo: repo || 'lx-music-desktop',
+      }
+    })(),
   ],
 }
 /**
