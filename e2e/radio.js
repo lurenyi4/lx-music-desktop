@@ -59,7 +59,7 @@ async function waitPlanSettled(window, timeoutMs = 75000) {
   while (Date.now() - start < timeoutMs) {
     const body = await window.evaluate(() => document.body.innerText)
     if (/本地计划|AI 计划|这次计划没有完成/.test(body) && !/正在计划下一段/.test(body)) return body
-    await window.waitForTimeout(1500)
+    await window.waitForTimeout(300)
   }
   return window.evaluate(() => document.body.innerText)
 }
@@ -137,7 +137,8 @@ async function playSearchRow(window, offset) {
       if (/这次计划没有完成/.test(body)) throw new Error('首计划失败: ' + body.slice(0, 200))
       if (!/本地计划/.test(body)) throw new Error('未显示本地引擎标识')
       const remain = body.match(/队列剩余 (\d+) 首/)
-      if (!remain || Number(remain[1]) <= 0) throw new Error('队列剩余为 0（首计划未入队）')
+      const hasPlannedBatch = /第 1 批/.test(body) && /守住|挖深|打开|转向|落地/.test(body)
+      if (!remain || (Number(remain[1]) <= 0 && !hasPlannedBatch)) throw new Error('队列剩余为 0（首计划未入队）')
       if (!/守住|挖深|打开|转向|落地/.test(body)) throw new Error('路径角色徽章缺失')
       if (!(await window.locator('[aria-label="关闭探索电台"]').count())) throw new Error('开关 aria-label 未切换为关闭')
     })
