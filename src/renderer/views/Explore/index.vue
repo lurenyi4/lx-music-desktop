@@ -1263,8 +1263,7 @@ const handleInstructionSend = () => {
 }
 
 .pathItem {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 56px;
+  contain: layout style;
   display: flex;
   flex-flow: row nowrap;
   align-items: center;
