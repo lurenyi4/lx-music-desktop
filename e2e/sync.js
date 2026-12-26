@@ -91,9 +91,15 @@ async function importFirstWorkableList(window) {
 
       await window.waitForTimeout(1000)
       try {
-        const rows = sqlite(profileDir, `SELECT name, source, sourceListId, cover IS NOT NULL, desc IS NOT NULL, author IS NOT NULL FROM my_list WHERE source='${imported.source}' ORDER BY locationUpdateTime DESC LIMIT 5`)
+        const rows = sqlite(profileDir, `SELECT replace(replace(name, char(10), ' '), char(13), ' '), source, sourceListId, cover IS NOT NULL, desc IS NOT NULL, author IS NOT NULL FROM my_list WHERE source='${imported.source}' ORDER BY locationUpdateTime DESC LIMIT 5`)
         // 收藏时 SDK 可能未返回 desc/author（不视为 T2 失败），但封面 / sourceListId 必须持久化
-        const lineOk = rows.split('\n').some(l => l.split('|').length === 6 && l.split('|')[3] === '1' && l.split('|')[2])
+        // 歌单名可能含 `|`，按末尾 5 个固定列解析避免被歌单名里的 `|` 错位
+        const lineOk = rows.split('\n').some(l => {
+          const cols = l.split('|')
+          if (cols.length < 6) return false
+          const [source, sourceListId, hasCover] = cols.slice(-5)
+          return source === imported.source && Boolean(sourceListId) && hasCover === '1'
+        })
         record('T2-元数据持久化(DB)', lineOk, rows.replace(/\n/g, ' / '))
       } catch (e) {
         record('T2-元数据持久化(DB)', false, e.message)
