@@ -1,5 +1,15 @@
 <template>
-  <div :class="[$style.sliderContent, { [$style.disabled]: disabled }, className]">
+  <div
+    :class="[$style.sliderContent, { [$style.disabled]: disabled }, className]"
+    role="slider"
+    :tabindex="disabled ? -1 : 0"
+    :aria-valuemin="min"
+    :aria-valuemax="max"
+    :aria-valuenow="value"
+    :aria-disabled="disabled ? 'true' : null"
+    :aria-label="ariaLabel || null"
+    @keydown="handleKeydown"
+  >
     <div :class="[$style.slider]">
       <div ref="dom_sliderBar" :class="$style.sliderBar" :style="{ transform: `scaleX(${(value - min) / (max - min) || 0})` }" />
     </div>
@@ -36,6 +46,10 @@ export default {
     disabled: {
       type: Boolean,
       default: false,
+    },
+    ariaLabel: {
+      type: String,
+      default: '',
     },
   },
   emits: ['change'],
@@ -90,6 +104,39 @@ export default {
       emitSteppedValue(rawValue)
     }
 
+    const handleKeydown = event => {
+      if (props.disabled) return
+      const step = props.step > 0 ? props.step : 1
+      let nextValue
+      switch (event.key) {
+        case 'ArrowLeft':
+        case 'ArrowDown':
+          nextValue = props.value - step
+          break
+        case 'ArrowRight':
+        case 'ArrowUp':
+          nextValue = props.value + step
+          break
+        case 'PageDown':
+          nextValue = props.value - step * 5
+          break
+        case 'PageUp':
+          nextValue = props.value + step * 5
+          break
+        case 'Home':
+          nextValue = props.min
+          break
+        case 'End':
+          nextValue = props.max
+          break
+        default:
+          return
+      }
+      event.preventDefault()
+      const stepped = getSteppedValue(nextValue)
+      if (stepped !== props.value) emit('change', stepped)
+    }
+
     document.addEventListener('mousemove', handleSliderMsMove)
     document.addEventListener('mouseup', handleSliderMsUp)
     onBeforeUnmount(() => {
@@ -99,6 +146,7 @@ export default {
 
     return {
       handleSliderMsDown,
+      handleKeydown,
       dom_sliderBar,
     }
   },
@@ -117,9 +165,15 @@ export default {
   display: flex;
   align-items: center;
   opacity: .5;
+  outline: none;
   transition: opacity @transition-normal;
-  &:hover {
+  &:hover, &:focus-visible {
     opacity: 1;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: var(--ui-radius-sm);
   }
   &.disabled {
     opacity: .3;

@@ -933,5 +933,10 @@
   "setting__recommend_ytm_test_region_blocked": "현재 지역에서 사용할 수 없습니다. 프록시를 설정하고 다시 시도하세요.",
   "setting__recommend_ytm_test_fail_prefix": "연결 실패: ",
   "sidebar__collapse": "사이드바 접기",
-  "sidebar__expand": "사이드바 펼치기"
+  "sidebar__expand": "사이드바 펼치기",
+  "history_remove_item": "\"{name}\" 삭제",
+  "setting__toc_search_placeholder": "설정 검색…",
+  "setting__toc_search_clear": "검색어 지우기",
+  "setting__toc_search_empty": "일치하는 설정 없음",
+  "setting__ytm_proxy_heading": "YouTube Music 네트워크 및 프록시 (검색, 재생목록, 재생 및 추천에 공통 적용)"
 }

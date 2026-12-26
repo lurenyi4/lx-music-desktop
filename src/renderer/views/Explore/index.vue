@@ -132,7 +132,20 @@
           <div :class="$style.pathTitle">{{ t('explore__path') }}</div>
         </div>
 
-        <div v-if="!sessionView.path.length" :class="$style.pathEmptyBox">
+        <div v-if="isBusy && !sessionView.path.length" :class="$style.skeletonWrap" aria-busy="true">
+          <div :class="$style.pathEmpty">{{ emptyPathMessage }}</div>
+          <div :class="$style.skeletonList" aria-hidden="true">
+            <div v-for="n in 4" :key="n" :class="$style.skeletonRow">
+              <div :class="$style.skeletonThumb" />
+              <div :class="$style.skeletonBody">
+                <div :class="$style.skeletonLinePrimary" />
+                <div :class="$style.skeletonLineSecondary" />
+              </div>
+              <div :class="$style.skeletonTrail" />
+            </div>
+          </div>
+        </div>
+        <div v-else-if="!sessionView.path.length" :class="$style.pathEmptyBox">
           <div :class="$style.pathEmpty">{{ emptyPathMessage }}</div>
           <button v-if="!isRefilling" type="button" :class="[$style.btn, $style.ghostBtn]" @click="handleRefresh">
             {{ lastErrorText || refillState === 'retrying' ? t('explore__retry') : t('explore__refresh') }}
@@ -145,8 +158,10 @@
             v-for="item in batch.items"
             :key="item.key"
             data-explore-path-item
+            :tabindex="item.id != null ? 0 : undefined"
             :class="[$style.pathItem, { [$style.current]: item.isCurrent, [$style.played]: item.state === 'played', [$style.dislikedRow]: item.isDisliked, [$style.clickable]: item.id != null }]"
             @click="handlePathClick(item)"
+            @keydown="handlePathKeydown($event, item)"
             @contextmenu.prevent="handleContextMenu($event, item)"
           >
             <!-- child[0]: 序号 / 封面缩略图 -->
@@ -574,6 +589,14 @@ const handlePathClick = (item: PathViewItem) => {
   playPathItem(item.id)
 }
 
+const handlePathKeydown = (event: KeyboardEvent, item: PathViewItem) => {
+  if (event.target !== event.currentTarget || item.id == null) return
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    handlePathClick(item)
+  }
+}
+
 const handleToggleLove = async(item: PathViewItem) => {
   const info = item.musicInfo
   if (!info) return
@@ -708,6 +731,7 @@ const handleInstructionSend = () => {
 @import '@renderer/assets/styles/layout.less';
 
 .explore {
+  container-type: inline-size;
   overflow-y: auto;
   height: 100%;
   padding: 20px 24px 28px;
@@ -785,6 +809,10 @@ const handleInstructionSend = () => {
   &:active {
     transform: scale(0.98);
     background-color: var(--color-primary-background-active);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
   }
   &.disabled, &[disabled] {
     opacity: .4;
@@ -1060,6 +1088,10 @@ const handleInstructionSend = () => {
   &:hover {
     background-color: var(--ui-surface-active);
   }
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
 }
 
 .feedback {
@@ -1131,6 +1163,94 @@ const handleInstructionSend = () => {
   color: var(--color-font-label);
 }
 
+.skeletonWrap {
+  display: flex;
+  flex-flow: column nowrap;
+  gap: 10px;
+  padding: 12px 0;
+}
+
+.skeletonList {
+  display: flex;
+  flex-flow: column nowrap;
+  gap: 6px;
+}
+
+.skeletonRow {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: var(--ui-radius-md, 10px);
+  background-color: var(--ui-surface-card, var(--color-primary-light-200-alpha-400));
+  border: 1px solid var(--ui-border-subtle);
+}
+
+.skeletonShimmer() {
+  background: linear-gradient(90deg, var(--ui-surface-hover) 25%, var(--ui-border-subtle) 50%, var(--ui-surface-hover) 75%);
+  background-size: 200% 100%;
+  animation: exploreSkeletonShimmer 1.4s ease-in-out infinite;
+}
+
+.skeletonThumb {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 7px;
+  .skeletonShimmer();
+}
+
+.skeletonBody {
+  flex: auto;
+  min-width: 0;
+  display: flex;
+  flex-flow: column nowrap;
+  gap: 7px;
+}
+
+.skeletonLinePrimary {
+  height: 13px;
+  width: 48%;
+  max-width: 240px;
+  border-radius: 6px;
+  .skeletonShimmer();
+}
+
+.skeletonLineSecondary {
+  height: 10px;
+  width: 32%;
+  max-width: 160px;
+  border-radius: 5px;
+  .skeletonShimmer();
+}
+
+.skeletonTrail {
+  flex: none;
+  width: 48px;
+  height: 14px;
+  border-radius: 999px;
+  .skeletonShimmer();
+}
+
+@keyframes exploreSkeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonThumb,
+  .skeletonLinePrimary,
+  .skeletonLineSecondary,
+  .skeletonTrail {
+    animation: none;
+  }
+}
+
 .pathBatch {
   margin-bottom: 14px;
   .batchHeader {
@@ -1143,6 +1263,7 @@ const handleInstructionSend = () => {
 }
 
 .pathItem {
+  contain: layout style;
   display: flex;
   flex-flow: row nowrap;
   align-items: center;
@@ -1168,6 +1289,11 @@ const handleInstructionSend = () => {
     &:hover {
       background-color: var(--ui-surface-hover, var(--color-primary-light-300-alpha-400));
     }
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+    background-color: var(--ui-surface-hover, var(--color-primary-light-300-alpha-400));
   }
   &:hover .rowActions,
   &:focus-within .rowActions {
@@ -1338,12 +1464,74 @@ const handleInstructionSend = () => {
   justify-content: center;
   cursor: pointer;
   transition: background-color @transition-fast, color @transition-fast;
-  &:hover {
+  &:hover,
+  &:focus-visible {
     background-color: var(--ui-surface-hover);
     color: var(--color-font);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
   }
   &.loved {
     color: var(--color-badge-secondary);
   }
+}
+
+.mixin-narrow-explore() {
+  .card {
+    padding: 14px;
+  }
+  .cardHeader {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .anchor {
+    flex: 1 1 auto;
+  }
+  .cardActions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .controls {
+    .row {
+      flex-wrap: wrap;
+      gap: 6px 10px;
+    }
+    .label {
+      width: auto;
+      min-width: 56px;
+    }
+    .radiusSlider,
+    .input {
+      max-width: none;
+      min-width: 0;
+      flex: 1 1 180px;
+    }
+  }
+  .pathItem {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .pathTrailing {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 960px) {
+  .explore {
+    padding: 14px 16px 22px;
+  }
+}
+
+@supports not (container-type: inline-size) {
+  @media (max-width: 960px) {
+    .mixin-narrow-explore();
+  }
+}
+
+@container (max-width: 720px) {
+  .mixin-narrow-explore();
 }
 </style>

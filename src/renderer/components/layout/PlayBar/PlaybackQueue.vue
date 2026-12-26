@@ -22,8 +22,16 @@
             <div :class="$style.actions" role="group" :aria-label="label(item.musicInfo)">
               <button type="button" :disabled="busy" @click="run(() => enqueuePlaybackEntry(item, true))">{{ $t('player__queue_insert_next') }}</button>
               <button type="button" :disabled="busy" @click="run(() => enqueuePlaybackEntry(item, false))">{{ $t('player__queue_enqueue') }}</button>
-              <button type="button" :disabled="busy || !canMove(index, -1)" :aria-label="$t('player__queue_move_up')" @click="run(() => movePlaybackEntry(item, entries[index - 1]))">↑</button>
-              <button type="button" :disabled="busy || !canMove(index, 1)" :aria-label="$t('player__queue_move_down')" @click="run(() => movePlaybackEntry(item, entries[index + 1]))">↓</button>
+              <button type="button" :class="$style.iconBtn" :disabled="busy || !canMove(index, -1)" :aria-label="$t('player__queue_move_up')" @click="run(() => movePlaybackEntry(item, entries[index - 1]))">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 12.5V3.5M4.25 7.25L8 3.5L11.75 7.25" />
+                </svg>
+              </button>
+              <button type="button" :class="$style.iconBtn" :disabled="busy || !canMove(index, 1)" :aria-label="$t('player__queue_move_down')" @click="run(() => movePlaybackEntry(item, entries[index + 1]))">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 3.5V12.5M4.25 8.75L8 12.5L11.75 8.75" />
+                </svg>
+              </button>
               <button type="button" :disabled="busy" @click="run(() => isCurrent(item) ? removeCurrentPlaybackEntry() : removePlaybackEntry(item))">{{ $t('player__queue_remove') }}</button>
             </div>
           </li>
@@ -133,6 +141,10 @@ watch(() => [show.value, playMusicInfo.musicInfo, playInfo.playerPlayIndex, queu
     background: var(--ui-surface-active);
     border-color: var(--ui-primary-border-soft);
   }
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
 }
 
 @media (max-width: 960px) {
@@ -188,7 +200,7 @@ watch(() => [show.value, playMusicInfo.musicInfo, playInfo.playerPlayIndex, queu
       color: var(--color-primary);
     }
     &:disabled {
-      cursor: default;
+      cursor: not-allowed;
       opacity: .38;
     }
     &:focus-visible {
@@ -242,6 +254,7 @@ watch(() => [show.value, playMusicInfo.musicInfo, playInfo.playerPlayIndex, queu
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   margin-top: 6px;
   button {
@@ -250,6 +263,17 @@ watch(() => [show.value, playMusicInfo.musicInfo, playInfo.playerPlayIndex, queu
     padding: 2px 9px;
     font-size: 11.5px;
     background-color: transparent;
+  }
+  .iconBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    padding: 2px 6px;
+    svg {
+      display: block;
+      flex: none;
+    }
   }
 }
 

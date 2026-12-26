@@ -74,6 +74,16 @@ body {
   animation: none !important;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 .transparent {
   background: transparent;
   padding: @shadow-app;

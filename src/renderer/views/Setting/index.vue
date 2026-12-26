@@ -1,27 +1,53 @@
 <template>
   <div :class="$style.main">
-    <div class="scroll" :class="$style.toc">
-      <ul :class="$style.tocList" role="toolbar">
-        <li v-for="h2 in tocList" :key="h2.id" :class="$style.tocListItem" role="presentation">
-          <h2
-            :class="[$style.tocH2, {[$style.active]: avtiveComponentName == h2.id }]"
-            role="tab" :aria-selected="avtiveComponentName == h2.id"
-            :aria-label="h2.title" ignore-tip @click="toggleTab(h2.id)"
-          >
-            <transition name="list-active">
-              <svg-icon v-if="avtiveComponentName == h2.id" name="angle-right-solid" :class="$style.activeIcon" />
-            </transition>
-            {{ h2.title }}
-          </h2>
-          <!-- <ul v-if="h2.children.length" :class="$style.tocList">
-            <li v-for="h3 in h2.children" :key="h3.id" :class="$style.tocSubListItem">
-              <h3 :class="[$style.tocH3, toc.activeId == h3.id ? $style.active : null]" :aria-label="h3.title">
-                <a :href="'#' + h3.id" @click.stop="toc.activeId = h3.id">{{ h3.title }}</a>
-              </h3>
-            </li>
-          </ul> -->
-        </li>
-      </ul>
+    <div :class="$style.toc">
+      <div :class="$style.tocSearch">
+        <svg :class="$style.tocSearchIcon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          ref="dom_search_input"
+          v-model="searchQuery"
+          type="text"
+          :class="$style.tocSearchInput"
+          :placeholder="$t('setting__toc_search_placeholder')"
+          :aria-label="$t('setting__toc_search_placeholder')"
+          ignore-tip
+          @keydown.esc.stop="clearSearch"
+          @keydown.enter="handleSearchEnter"
+        >
+        <button
+          v-if="searchQuery"
+          type="button"
+          :class="$style.tocSearchClear"
+          :aria-label="$t('setting__toc_search_clear')"
+          @click="clearSearch"
+        >
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="scroll" :class="$style.tocListWrap">
+        <ul v-if="filteredTocList.length" :class="$style.tocList" role="tablist" aria-orientation="vertical">
+          <li v-for="h2 in filteredTocList" :key="h2.id" :class="$style.tocListItem" role="presentation">
+            <button
+              type="button"
+              :class="[$style.tocH2, {[$style.active]: avtiveComponentName == h2.id }]"
+              role="tab" :aria-selected="avtiveComponentName == h2.id"
+              :aria-label="h2.title" ignore-tip @click="toggleTab(h2.id)"
+            >
+              <transition name="list-active">
+                <svg-icon v-if="avtiveComponentName == h2.id" name="angle-right-solid" :class="$style.activeIcon" />
+              </transition>
+              {{ h2.title }}
+            </button>
+          </li>
+        </ul>
+        <p v-else :class="$style.tocEmpty">{{ $t('setting__toc_search_empty') }}</p>
+      </div>
     </div>
     <div ref="dom_content_ref" class="scroll" :class="$style.setting">
       <dl>
@@ -70,6 +96,26 @@ import SettingOther from './components/SettingOther.vue'
 import SettingUpdate from './components/SettingUpdate.vue'
 import SettingAbout from './components/SettingAbout.vue'
 
+const SECTION_PREFIXES = {
+  SettingBasic: { include: ['setting__basic'], exclude: ['setting__basic_sourcename'] },
+  SettingPlay: { include: ['setting__play'], exclude: ['setting__play_detail'] },
+  SettingPlayDetail: { include: ['setting__play_detail'] },
+  SettingDesktopLyric: { include: ['setting__desktop_lyric', 'desktop_lyric__'] },
+  SettingSearch: { include: ['setting__search'] },
+  SettingList: { include: ['setting__list', 'setting__basic_sourcename'] },
+  SettingDownload: { include: ['setting__download'] },
+  SettingHotKey: { include: ['setting__hot_key'] },
+  SettingSync: { include: ['setting__sync'] },
+  SettingOpenAPI: { include: ['setting__open_api'] },
+  SettingAi: { include: ['setting__ai', 'setting__recommend', 'setting__ytm'] },
+  SettingNetwork: { include: ['setting__network'] },
+  SettingOdc: { include: ['setting__odc'] },
+  SettingBackup: { include: ['setting__backup'] },
+  SettingOther: { include: ['setting__other'] },
+  SettingUpdate: { include: ['setting__update'] },
+  SettingAbout: { include: ['setting__about', 'setting__click_open'] },
+}
+
 export default {
   name: 'Setting',
   components: {
@@ -96,9 +142,11 @@ export default {
     const route = useRoute()
 
     const dom_content_ref = ref(null)
+    const dom_search_input = ref(null)
+    const searchQuery = ref('')
 
     const tocList = computed(() => {
-      return [
+      const base = [
         { id: 'SettingBasic', title: t('setting__basic') },
         { id: 'SettingPlay', title: t('setting__play') },
         { id: 'SettingPlayDetail', title: t('setting__play_detail') },
@@ -117,6 +165,32 @@ export default {
         { id: 'SettingUpdate', title: t('setting__update') },
         { id: 'SettingAbout', title: t('setting__about') },
       ]
+      const dict = window.i18n?.message ?? {}
+      const entries = Object.entries(dict)
+      return base.map(item => {
+        const rule = SECTION_PREFIXES[item.id]
+        const texts = [item.title]
+        if (rule) {
+          for (const [key, val] of entries) {
+            if (typeof val !== 'string') continue
+            if (rule.exclude?.some(prefix => key.startsWith(prefix))) continue
+            if (rule.include.some(prefix => key.startsWith(prefix))) {
+              texts.push(val)
+            }
+          }
+        }
+        return {
+          ...item,
+          searchText: texts.join(' ').toLowerCase(),
+        }
+      })
+    })
+
+    const filteredTocList = computed(() => {
+      const q = searchQuery.value.trim().toLowerCase()
+      if (!q) return tocList.value
+      const terms = q.split(/\s+/).filter(Boolean)
+      return tocList.value.filter(item => terms.every(term => item.searchText.includes(term)))
     })
 
     const avtiveComponentName = ref(route.query.name && tocList.value.some(t => t.id == route.query.name)
@@ -126,6 +200,13 @@ export default {
     watch(() => route.query.name, (name) => {
       if (name && tocList.value.some(t => t.id == name)) {
         avtiveComponentName.value = name
+      }
+    })
+
+    watch(filteredTocList, (list) => {
+      if (!searchQuery.value.trim()) return
+      if (list.length && !list.some(item => item.id == avtiveComponentName.value)) {
+        avtiveComponentName.value = list[0].id
       }
     })
 
@@ -139,11 +220,28 @@ export default {
       })
     }
 
+    const clearSearch = () => {
+      searchQuery.value = ''
+      dom_search_input.value?.focus()
+    }
+
+    const handleSearchEnter = (event) => {
+      if (event.isComposing || event.keyCode === 229) return
+      if (filteredTocList.value.length) {
+        toggleTab(filteredTocList.value[0].id)
+      }
+    }
+
     return {
       tocList,
+      filteredTocList,
+      searchQuery,
       avtiveComponentName,
       dom_content_ref,
+      dom_search_input,
       toggleTab,
+      clearSearch,
+      handleSearchEnter,
     }
   },
   // mounted() {
@@ -196,12 +294,92 @@ export default {
 .toc {
   flex: 0 0 18%;
   min-width: 156px;
-  overflow-y: auto;
+  display: flex;
+  flex-flow: column nowrap;
+  overflow: hidden;
   padding: 8px;
   box-sizing: border-box;
   border-right: 1px solid var(--ui-border-subtle);
 }
+.tocSearch {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.tocSearchIcon {
+  position: absolute;
+  left: 8px;
+  color: var(--color-font-label);
+  pointer-events: none;
+}
+.tocSearchInput {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 24px 5px 26px;
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-sm);
+  background-color: var(--ui-surface-hover);
+  color: var(--color-font);
+  font-size: 12px;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color @transition-fast, background-color @transition-fast, box-shadow @transition-fast;
+  &:hover {
+    border-color: var(--ui-border-strong);
+  }
+  &:focus {
+    background-color: var(--color-content-background);
+    border-color: var(--ui-primary-border-soft);
+    box-shadow: 0 0 0 2px var(--ui-surface-active);
+  }
+}
+.tocSearchClear {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-font-label);
+  cursor: pointer;
+  transition: background-color @transition-fast, color @transition-fast;
+  &:hover,
+  &:focus-visible {
+    background-color: var(--ui-surface-hover);
+    color: var(--color-font);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+  }
+}
+.tocListWrap {
+  flex: auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.tocEmpty {
+  padding: 14px 8px;
+  font-size: 12px;
+  color: var(--color-font-label);
+  text-align: center;
+}
 .tocH2 {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  font-weight: 400;
   line-height: 1.5;
   .mixin-ellipsis-1();
   font-size: 13px;
@@ -211,6 +389,10 @@ export default {
   border-radius: var(--ui-radius-sm);
   transition: background-color @transition-fast, color @transition-fast;
 
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
   &:not(.active) {
     cursor: pointer;
     &:hover {

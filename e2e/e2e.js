@@ -86,7 +86,7 @@ const testUrl = { wy: 'https://music.163.com/#/playlist?id=1234567890', tx: 'htt
 
   // ---------- T-B2 探索入口（未播放时） ----------
   await step(window, errors, '探索页-空态与入口', async() => {
-    await window.getByRole('tab', { name: '探索' }).click()
+    await window.getByRole('link', { name: '探索' }).click()
     await window.waitForTimeout(1200)
     await window.getByText('请先播放一首歌曲，再开始探索').first().waitFor({ timeout: 5000 })
     // 页面内开始按钮（getByText 只匹配文本，播放栏按钮仅有 aria-label）

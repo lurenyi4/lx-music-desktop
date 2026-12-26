@@ -17,7 +17,7 @@ const defaultSetting: LX.AppSetting = {
   'common.sourceNameType': 'real',
   'common.font': '',
   'common.isShowAnimation': true,
-  'common.randomAnimate': true,
+  'common.randomAnimate': false,
   'common.isAgreePact': false,
   'common.controlBtnPosition': isMac ? 'left' : 'right',
   'common.playBarProgressStyle': 'mini',

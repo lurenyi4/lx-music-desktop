@@ -133,8 +133,12 @@ export default {
     }
 
     const lrcStyles = computed(() => {
+      const align = appSetting['playDetail.style.align']
       return {
-        textAlign: appSetting['playDetail.style.align'],
+        textAlign: align,
+        '--playDetail-lrc-zoom-origin': align === 'left' ? 'left center' : align === 'right' ? 'right center' : 'center',
+        '--playDetail-lrc-zoom-pad-left': align === 'left' ? '1px' : align === 'right' ? '10%' : '5%',
+        '--playDetail-lrc-zoom-pad-right': align === 'left' ? '10%' : align === 'right' ? '1px' : '5%',
       }
     })
     const lrcFontSize = computed(() => {
@@ -231,7 +235,7 @@ export default {
       &.line-mode {
         .font-lrc {
           transition: @transition-fast;
-          transition-property: font-size, color;
+          transition-property: color;
         }
       }
       &.line-mode.active .font-lrc, &.font-mode.played .font-lrc {
@@ -239,13 +243,11 @@ export default {
       }
       &.font-mode .extended .font-lrc {
         transition: @transition-slow;
-        transition-property: font-size, color;
+        transition-property: color;
       }
 
       &.font-mode > .line > .font-lrc {
         > span {
-          transition: @transition-normal;
-          transition-property: font-size;
           font-size: 1em;
           background-repeat: no-repeat;
           background-color: var(--color-450);
@@ -272,12 +274,27 @@ export default {
 .lrcActiveZoom {
   :global {
     .line-content {
+      padding-left: var(--playDetail-lrc-zoom-pad-left, 5%);
+      padding-right: var(--playDetail-lrc-zoom-pad-right, 5%);
+      transform-origin: var(--playDetail-lrc-zoom-origin, center);
+      transition: @transition-normal;
+      transition-property: transform, padding;
+
       &.active {
-        .extended {
-          font-size: .94em;
-        }
-        .line {
-          font-size: 1.1em;
+        transform: scale(1.1);
+        will-change: transform;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lrcActiveZoom {
+    :global {
+      .line-content {
+        transition-property: padding;
+        &.active {
+          will-change: auto;
         }
       }
     }

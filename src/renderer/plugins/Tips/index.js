@@ -8,17 +8,18 @@ let prevY = 0
 let isDraging = false
 
 const getTipText = el => {
-  return el.getAttribute('aria-label') && el.getAttribute('ignore-tip') == null ? el.getAttribute('aria-label') : null
+  if (!el || typeof el.getAttribute !== 'function') return null
+  const dataTip = el.getAttribute('data-tip')
+  if (dataTip) return dataTip
+  return el.getAttribute('ignore-tip') == null ? el.getAttribute('aria-label') || null : null
 }
 
-const getTips = el =>
-  el
-    ? getTipText(el)
-      ? getTipText(el)
-      : el.parentNode === document.documentElement
-        ? null
-        : getTips(el.parentNode)
-    : null
+const getTips = el => {
+  if (!el) return null
+  const tip = getTipText(el)
+  if (tip) return tip
+  return el.parentNode === document.documentElement ? null : getTips(el.parentNode)
+}
 
 const showTips = debounce(event => {
   if (isDraging) return

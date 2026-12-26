@@ -53,7 +53,6 @@
               </div>
             </button>
           </li>
-          <li v-for="idx in 6" :key="idx" :class="$style.itemSpacer" aria-hidden="true" />
         </ul>
         <div :class="$style.pagination">
           <material-pagination
@@ -244,16 +243,14 @@ const handleOpenItem = (item: SearchCatalogItem) => {
   padding: 16px 20px 0;
 
   ul {
-    display: flex;
-    flex-flow: row wrap;
-    justify-content: space-between;
-    gap: 14px 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 14px 16px;
   }
 }
 
 .item {
-  max-width: 360px;
-  width: 32%;
+  min-width: 0;
   box-sizing: border-box;
   display: flex;
 }
@@ -277,23 +274,13 @@ const handleOpenItem = (item: SearchCatalogItem) => {
     transform: translateY(-2px);
     background-color: var(--ui-surface-card);
     border-color: var(--ui-border-subtle);
-    box-shadow: var(--ui-shadow-sm);
-    outline: none;
+    box-shadow: var(--ui-shadow-md);
   }
   &:focus-visible {
     border-color: var(--color-primary);
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
   }
-}
-
-.itemSpacer {
-  max-width: 360px;
-  width: 32%;
-  height: 0;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  pointer-events: none;
-  cursor: default;
 }
 
 .cover {

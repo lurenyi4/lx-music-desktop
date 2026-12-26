@@ -2,24 +2,39 @@
   <div :class="$style.container">
     <div v-show="!props.listInfo.noItemLabel" ref="dom_list_ref" :class="$style.listContent" class="scroll">
       <ul>
-        <li v-for="item in props.listInfo.list" :key="item.id" :class="$style.item" @click="toDetail(item)">
-          <div :class="$style.image">
-            <img :class="$style.img" loading="lazy" decoding="async" :src="item.img">
-          </div>
-          <div :class="$style.desc">
-            <h4>{{ item.name }}</h4>
-            <div>
-              <p :class="$style.author">{{ item.author }}</p>
-              <p v-if="item.time" :class="$style.time">{{ item.time }}</p>
-              <div :class="$style.songlist_info">
-                <span v-if="item.total != null"><svg-icon name="music" />{{ item.total }}</span>
-                <span v-if="item.play_count != null"><svg-icon name="headphones" />{{ item.play_count }}</span>
-                <span v-if="visibleSource">{{ getSourceName(item.source) }}</span>
+        <li v-for="item in props.listInfo.list" :key="item.id" :class="$style.item">
+          <button type="button" :class="$style.itemBtn" @click="toDetail(item)">
+            <div :class="$style.image">
+              <img
+                v-if="item.img && !brokenImages.has(item.img)"
+                :class="$style.img"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                :src="item.img"
+                @error="markImageBroken(item.img)"
+              >
+              <div v-else :class="$style.placeholder" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <circle cx="12" cy="12" r="2.5" />
+                </svg>
               </div>
             </div>
-          </div>
+            <div :class="$style.desc">
+              <h4 :title="item.name">{{ item.name }}</h4>
+              <div>
+                <p :class="$style.author">{{ item.author }}</p>
+                <p v-if="item.time" :class="$style.time">{{ item.time }}</p>
+                <div :class="$style.songlist_info">
+                  <span v-if="item.total != null"><svg-icon name="music" />{{ item.total }}</span>
+                  <span v-if="item.play_count != null"><svg-icon name="headphones" />{{ item.play_count }}</span>
+                  <span v-if="visibleSource">{{ getSourceName(item.source) }}</span>
+                </div>
+              </div>
+            </div>
+          </button>
         </li>
-        <li v-for="(i, index) in 6" :key="index" :class="$style.itemSpacer" aria-hidden="true" />
       </ul>
       <div :class="$style.pagination">
         <material-pagination :count="props.listInfo.total" :limit="props.listInfo.limit" :page="props.listInfo.page" @btn-click="togglePage" />
@@ -34,7 +49,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from '@common/utils/vueTools'
+import { reactive, ref } from '@common/utils/vueTools'
 import { sourceNames } from '@renderer/store'
 import type { ListInfo, ListInfoItem } from '@renderer/store/songList/state'
 import { useRoute, useRouter } from '@common/utils/vueRouter'
@@ -51,12 +66,17 @@ const router = useRouter()
 const route = useRoute()
 
 const dom_list_ref = ref<HTMLElement | null>(null)
+const brokenImages = reactive(new Set<string>())
 
 const emit = defineEmits(['toggle-page'])
 
 
 const togglePage = (page: number) => {
   emit('toggle-page', page)
+}
+
+const markImageBroken = (url?: string) => {
+  if (url) brokenImages.add(url)
 }
 
 const getSourceName = (source: LX.Source) => {
@@ -114,44 +134,52 @@ defineExpose({
   padding: 16px 20px 0;
 
   ul {
-    display: flex;
-    flex-flow: row wrap;
-    justify-content: space-between;
-    gap: 14px 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 14px 16px;
   }
 }
 .item {
-  max-width: 360px;
-  width: 32%;
+  min-width: 0;
   box-sizing: border-box;
   display: flex;
+}
+.itemBtn {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  font: inherit;
+  color: inherit;
   padding: 10px;
   border-radius: var(--ui-radius-md);
   border: 1px solid transparent;
   background-color: transparent;
   cursor: pointer;
   transition: transform @transition-fast, background-color @transition-fast, border-color @transition-fast, box-shadow @transition-fast;
-  &:hover {
+  &:hover,
+  &:focus-visible {
     transform: translateY(-2px);
     background-color: var(--ui-surface-card);
     border-color: var(--ui-border-subtle);
-    box-shadow: var(--ui-shadow-sm);
+    box-shadow: var(--ui-shadow-md);
   }
-}
-.itemSpacer {
-  max-width: 360px;
-  width: 32%;
-  height: 0;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  pointer-events: none;
-  cursor: default;
+  &:focus-visible {
+    border-color: var(--color-primary);
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
 }
 .image {
   flex: none;
-  width: 38%;
+  width: 36%;
+  min-width: 72px;
+  max-width: 108px;
   display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--ui-surface-subtle, rgba(128, 128, 128, 0.12));
   background-position: center;
   background-size: cover;
   border-radius: var(--ui-radius-sm);
@@ -164,9 +192,17 @@ defineExpose({
   height: 100%;
   object-fit: cover;
 }
+.placeholder {
+  color: var(--color-font-label);
+  opacity: 0.65;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
 .desc {
   flex: auto;
+  min-width: 0;
   padding: 2px 4px 2px 12px;
   overflow: hidden;
   h4 {
@@ -183,7 +219,7 @@ defineExpose({
   margin-top: 8px;
   font-size: 12px;
   .mixin-ellipsis-1();
-  text-align: justify;
+  text-align: left;
   line-height: 1.2;
   // text-indent: 24px;
   color: var(--color-font-label);
@@ -195,7 +231,7 @@ defineExpose({
   margin-top: 6px;
   font-size: 12px;
   .mixin-ellipsis-1();
-  text-align: justify;
+  text-align: left;
   line-height: 1.3;
   // text-indent: 24px;
   color: var(--color-font-label);
@@ -204,7 +240,7 @@ defineExpose({
   margin-top: 3px;
   font-size: 12px;
   .mixin-ellipsis-1();
-  text-align: justify;
+  text-align: left;
   line-height: 1.3;
   // text-indent: 24px;
   color: var(--color-font-label);

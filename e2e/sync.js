@@ -27,7 +27,8 @@ async function importFirstWorkableList(window) {
       const li = Array.from(document.querySelectorAll('li')).find(it => it.querySelector('img') && it.querySelector('p'))
       if (!li) return null
       const name = li.querySelector('p')?.textContent?.trim()
-      li.click()
+      const target = li.querySelector('button') ?? li
+      target.click()
       return name
     })
     if (!card) continue

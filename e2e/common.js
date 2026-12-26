@@ -78,9 +78,9 @@ async function clickBaseTab(window, label) {
   await window.waitForTimeout(800)
 }
 
-/** 点击导航栏入口（aside 里的 a[role=tab]）。 */
+/** 点击导航栏入口（aside 里的 nav a）。 */
 async function clickNavEntry(window, label) {
-  const link = window.locator(`a[role="tab"][aria-label="${label}"]`).first()
+  const link = window.locator(`nav a[aria-label="${label}"]`).first()
   await link.click()
   await window.waitForTimeout(1000)
 }
@@ -203,7 +203,7 @@ const isTolerable = (e) => TOLERATED_ERRORS.some(re => re.test(e))
       } },
     ]
     const entryList = await window.evaluate(() =>
-      Array.from(document.querySelectorAll('a[role="tab"]')).map(el => el.getAttribute('aria-label')))
+      Array.from(document.querySelectorAll('nav a[aria-label]')).map(el => el.getAttribute('aria-label')))
     const hasDownload = entryList.includes('下载')
     const checked = ['搜索', '歌单', '排行榜', '探索', '我的列表', '设置']
     if (hasDownload) {
@@ -524,8 +524,8 @@ const isTolerable = (e) => TOLERATED_ERRORS.some(re => re.test(e))
     for (const tab of tabs) {
       const errBefore = errors.length
       const clicked = await window.evaluate(t => {
-        const el = Array.from(document.querySelectorAll('h2[role="tab"]'))
-          .find(x => x.getAttribute('aria-label') === t)
+        const el = Array.from(document.querySelectorAll('button[role="tab"], h2[role="tab"]'))
+          .find(x => x.getAttribute('aria-label') === t || x.textContent?.trim() === t)
         if (!el) return false
         el.click()
         return true

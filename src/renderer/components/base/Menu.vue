@@ -1,6 +1,13 @@
 <template>
   <teleport to="#root">
-    <ul ref="dom_menu" :class="$style.list" :style="menuStyles" role="menu" :aria-hidden="!modelValue">
+    <ul
+      ref="dom_menu"
+      :class="$style.list"
+      :style="menuStyles"
+      role="menu"
+      :aria-hidden="!modelValue"
+      @keydown="handleKeydown"
+    >
       <li
         v-for="item in menus"
         v-show="!item.hide && (item.action == 'download' ? appSetting['download.enable'] : true)"
@@ -10,7 +17,7 @@
         :tabindex="modelValue && !item.disabled ? 0 : -1"
         :aria-label="item[itemName]"
         ignore-tip
-        :disabled="item.disabled ? true : null"
+        :aria-disabled="item.disabled ? 'true' : null"
         @click="menuClick(item)"
         @keydown.enter.prevent="menuClick(item)"
         @keydown.space.prevent="menuClick(item)"
@@ -22,7 +29,7 @@
 </template>
 
 <script>
-import { computed } from '@common/utils/vueTools'
+import { computed, nextTick, watch } from '@common/utils/vueTools'
 import useMenuLocation from '@renderer/utils/compositions/useMenuLocation'
 
 import { appSetting } from '@renderer/store/setting'
@@ -54,6 +61,7 @@ export default {
   setup(props, { emit }) {
     const visible = computed(() => props.modelValue)
     const location = computed(() => props.xy)
+    let prevFocusEl = null
 
     const onHide = () => {
       emit('update:modelValue', false)
@@ -66,6 +74,73 @@ export default {
       onHide,
     })
 
+    const getEnabledItems = () => {
+      if (!dom_menu.value) return []
+      return Array.from(dom_menu.value.querySelectorAll('[role="menuitem"]')).filter(el => {
+        return el.style.display !== 'none' && el.getAttribute('aria-disabled') !== 'true'
+      })
+    }
+
+    watch(visible, val => {
+      if (val) {
+        prevFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        void nextTick(() => {
+          if (!visible.value) return
+          const items = getEnabledItems()
+          items[0]?.focus({ preventScroll: true })
+        })
+      } else {
+        if (prevFocusEl && dom_menu.value?.contains(document.activeElement) && prevFocusEl.isConnected) {
+          prevFocusEl.focus({ preventScroll: true })
+        }
+        prevFocusEl = null
+      }
+    }, { flush: 'post' })
+
+    const handleKeydown = event => {
+      if (!visible.value) return
+      switch (event.key) {
+        case 'ArrowDown': {
+          event.preventDefault()
+          const items = getEnabledItems()
+          if (!items.length) return
+          const idx = items.indexOf(document.activeElement)
+          const next = idx < 0 ? 0 : (idx + 1) % items.length
+          items[next].focus({ preventScroll: true })
+          break
+        }
+        case 'ArrowUp': {
+          event.preventDefault()
+          const items = getEnabledItems()
+          if (!items.length) return
+          const idx = items.indexOf(document.activeElement)
+          const prev = idx <= 0 ? items.length - 1 : idx - 1
+          items[prev].focus({ preventScroll: true })
+          break
+        }
+        case 'Home': {
+          event.preventDefault()
+          const items = getEnabledItems()
+          if (items.length) items[0].focus({ preventScroll: true })
+          break
+        }
+        case 'End': {
+          event.preventDefault()
+          const items = getEnabledItems()
+          if (items.length) items[items.length - 1].focus({ preventScroll: true })
+          break
+        }
+        case 'Escape':
+          event.preventDefault()
+          event.stopPropagation()
+          onHide()
+          break
+        case 'Tab':
+          onHide()
+          break
+      }
+    }
+
     const menuClick = (item) => {
       if (item?.disabled) return
       emit('menu-click', item)
@@ -75,6 +150,7 @@ export default {
       dom_menu,
       menuStyles,
       menuClick,
+      handleKeydown,
       appSetting,
     }
   },
@@ -114,20 +190,25 @@ export default {
   box-sizing: border-box;
   .mixin-ellipsis-1();
 
-  &:hover {
+  &:hover, &:focus-visible {
     background-color: var(--ui-surface-active);
     color: var(--color-primary);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
   }
   &:active {
     background-color: var(--color-primary-background-active);
   }
 
-  &[disabled] {
+  &[aria-disabled="true"] {
     cursor: default;
     opacity: .38;
-    &:hover {
+    &:hover, &:focus-visible {
       background: none !important;
       color: inherit;
+      outline: none;
     }
   }
 }

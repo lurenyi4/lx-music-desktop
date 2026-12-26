@@ -933,5 +933,10 @@
   "setting__recommend_ytm_test_region_blocked": "Unavailable in your region. Configure a proxy and try again.",
   "setting__recommend_ytm_test_fail_prefix": "Connection failed: ",
   "sidebar__collapse": "Collapse Sidebar",
-  "sidebar__expand": "Expand Sidebar"
+  "sidebar__expand": "Expand Sidebar",
+  "history_remove_item": "Remove \"{name}\"",
+  "setting__toc_search_placeholder": "Filter settings…",
+  "setting__toc_search_clear": "Clear filter",
+  "setting__toc_search_empty": "No matching settings",
+  "setting__ytm_proxy_heading": "YouTube Music Network & Proxy (applies to search, playlists, playback & recommendations)"
 }
