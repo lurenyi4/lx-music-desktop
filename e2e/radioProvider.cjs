@@ -51,14 +51,25 @@ function installTransport(baseURL) {
   const https = require('node:https')
   if (window.__restoreRadioProvider) window.__restoreRadioProvider()
   const originals = { http: http.request, https: https.request }
-  const hosts = new Set(['search.kuwo.cn', 'tips.kuwo.cn', 'songsearch.kugou.com', 'interface.music.163.com', 'u.y.qq.com', 'jadeite.migu.cn'])
+  const hosts = new Set([
+    'search.kuwo.cn',
+    'tips.kuwo.cn',
+    'songsearch.kugou.com',
+    'interface.music.163.com',
+    'interface3.music.163.com',
+    'u.y.qq.com',
+    'jadeite.migu.cn',
+    'music.youtube.com',
+  ])
   const endpoint = new URL(baseURL)
   for (const [name, client] of [['http', http], ['https', https]]) {
     client.request = function(options, ...args) {
       // Needle supplies an options object; leave unrelated request signatures
       // and application traffic alone.
-      if (!options || typeof options !== 'object' || !hosts.has(options.hostname ?? options.host)) return originals[name].call(this, options, ...args)
-      const target = `${options.protocol ?? `${name}:`}//${options.hostname ?? options.host}${options.path ?? '/'}`
+      const rawHost = options && typeof options === 'object' ? String(options.hostname ?? options.host ?? '') : ''
+      const hostname = rawHost.split(':')[0]
+      if (!hostname || !hosts.has(hostname)) return originals[name].call(this, options, ...args)
+      const target = `${options.protocol ?? `${name}:`}//${hostname}${options.path ?? '/'}`
       return originals.http.call(http, {
         ...options,
         protocol: 'http:',

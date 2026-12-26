@@ -1,10 +1,10 @@
 import { watch } from '@common/utils/vueTools'
-import { isFullscreen, proxy, sync, windowSizeList } from '@renderer/store'
+import { isFullscreen, proxy, sync, themeId, windowSizeList } from '@renderer/store'
 import { appSetting } from '@renderer/store/setting'
 import { sendSyncAction, setWindowSize } from '@renderer/utils/ipc'
 import { setLanguage } from '@root/lang'
 import { setUserApi, setUserApiBackups } from '../apiSource'
-// import { applyTheme, getThemes } from '@renderer/store/utils'
+import { applyTheme, getThemes } from '@renderer/store/utils'
 
 
 export default () => {
@@ -16,6 +16,16 @@ export default () => {
     if (isFullscreen.value) return
     document.documentElement.style.fontSize = `${fontSize}px`
   })
+
+  watch(
+    () => [appSetting['theme.id'], appSetting['theme.lightId'], appSetting['theme.darkId']] as const,
+    ([id, lightId, darkId]) => {
+      themeId.value = id
+      getThemes(({ dataPath }) => {
+        applyTheme(id, lightId, darkId, dataPath)
+      })
+    },
+  )
 
   watch(() => appSetting['common.langId'], (id) => {
     if (!id) return

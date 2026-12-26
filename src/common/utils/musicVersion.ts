@@ -159,18 +159,60 @@ export const resolveRemoteVersionUpdate = <T extends LX.Music.MusicInfo>(incomin
   return mergeVersionPreferenceItem(incoming, existing)
 }
 
+const buildSortedManualVersionPayload = (
+  recordsMap: Record<string, ManualVersionRecord>,
+): ManualVersionPrefsPayload => {
+  const records: Record<string, ManualVersionRecord> = {}
+  for (const id of Object.keys(recordsMap).sort()) {
+    records[id] = recordsMap[id]
+  }
+  return { version: 1, records }
+}
+
+/** Normalize raw disk/network payload into deterministic sorted-key ManualVersionPrefsPayload for MD5 parity. */
+export const normalizeManualVersionPrefsPayload = (raw: unknown): ManualVersionPrefsPayload => {
+  const records: Record<string, ManualVersionRecord> = {}
+  if (isPlainObject(raw) && raw.version === 1 && isPlainObject(raw.records)) {
+    for (const [id, entry] of Object.entries(raw.records)) {
+      const decoded = decodeManualVersionRecord(id, entry)
+      if (decoded) records[id] = decoded
+    }
+  }
+  return buildSortedManualVersionPayload(records)
+}
+
+/** Monotonically merge two ManualVersionPrefsPayload objects (newer timestamp / tie-break wins). */
+export const mergeManualVersionPrefsPayloads = (
+  existingRaw: unknown,
+  incomingRaw: unknown,
+): { payload: ManualVersionPrefsPayload, changed: boolean, updates: Map<string, ManualVersionRecord> } => {
+  const normalizedExisting = normalizeManualVersionPrefsPayload(existingRaw)
+  const records: Record<string, ManualVersionRecord> = { ...normalizedExisting.records }
+  const updates = new Map<string, ManualVersionRecord>()
+  if (isPlainObject(incomingRaw) && incomingRaw.version === 1 && isPlainObject(incomingRaw.records)) {
+    for (const [id, entry] of Object.entries(incomingRaw.records)) {
+      const decoded = decodeManualVersionRecord(id, entry)
+      if (!decoded) continue
+      const current = records[id]
+      if (!current || compareManualVersionChoice(decoded, current) > 0) {
+        records[id] = decoded
+        updates.set(id, decoded)
+      }
+    }
+  }
+  return {
+    payload: buildSortedManualVersionPayload(records),
+    changed: updates.size > 0,
+    updates,
+  }
+}
+
 /** Merge explicit pinned rows into an existing persisted ManualVersionPrefsPayload (pure, shared by main & tests). */
 export const mergeManualVersionPrefsPayload = (
   existingRaw: unknown,
   musicInfos: readonly LX.Music.MusicInfo[],
 ): { payload: ManualVersionPrefsPayload, changed: boolean } => {
-  const records: Record<string, ManualVersionRecord> = {}
-  if (isPlainObject(existingRaw) && existingRaw.version === 1 && isPlainObject(existingRaw.records)) {
-    for (const [id, entry] of Object.entries(existingRaw.records)) {
-      const decoded = decodeManualVersionRecord(id, entry)
-      if (decoded) records[id] = decoded
-    }
-  }
+  const records: Record<string, ManualVersionRecord> = { ...normalizeManualVersionPrefsPayload(existingRaw).records }
   let changed = false
   for (const item of musicInfos) {
     if (!item || item.meta?.manualVersionPinned !== true) continue
@@ -186,7 +228,7 @@ export const mergeManualVersionPrefsPayload = (
     }
   }
   return {
-    payload: { version: 1, records },
+    payload: buildSortedManualVersionPayload(records),
     changed,
   }
 }

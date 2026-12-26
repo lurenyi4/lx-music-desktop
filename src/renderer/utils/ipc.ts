@@ -4,6 +4,8 @@ import { type ProgressInfo, type UpdateDownloadedEvent, type UpdateInfo } from '
 import { markRaw, toRaw } from '@common/utils/vueTools'
 import * as hotKeys from '@common/hotKey'
 import { APP_EVENT_NAMES, DATA_KEYS, DEFAULT_SETTING } from '@common/constants'
+import type { PortableUserApiItem, PortableUserApiSelection, PortableUserApiSyncData } from '@common/utils/userApiPortable'
+import type { ManualVersionPrefsPayload } from '@common/utils/musicVersion'
 
 type RemoveListener = () => void
 
@@ -150,6 +152,36 @@ export const onUserApiStatus = (listener: LX.IpcRendererEventListenerParams<LX.U
 }
 export const getUserApiList = async() => {
   return rendererInvoke<LX.UserApi.UserApiInfo[]>(WIN_MAIN_RENDERER_EVENT_NAME.get_user_api_list)
+}
+export const exportUserApiScript = async(id: string): Promise<string> => {
+  return rendererInvoke<string, string>(WIN_MAIN_RENDERER_EVENT_NAME.export_user_api_script, id)
+}
+export const getPortableUserApis = async(): Promise<PortableUserApiSyncData> => {
+  return rendererInvoke<PortableUserApiSyncData>(WIN_MAIN_RENDERER_EVENT_NAME.get_portable_user_apis)
+}
+export const importPortableUserApis = async(
+  apis: PortableUserApiItem[],
+  selection?: PortableUserApiSelection,
+): Promise<{
+  apiList: LX.UserApi.UserApiInfo[]
+  remapped: { apiSource?: string, apiSourceBackups: string[] }
+}> => {
+  return rendererInvoke<{
+    apis: PortableUserApiItem[]
+    selection?: PortableUserApiSelection
+  }, {
+    apiList: LX.UserApi.UserApiInfo[]
+    remapped: { apiSource?: string, apiSourceBackups: string[] }
+  }>(WIN_MAIN_RENDERER_EVENT_NAME.import_portable_user_apis, {
+    apis,
+    selection,
+  })
+}
+export const onUserApiListChange = (listener: LX.IpcRendererEventListenerParams<LX.UserApi.UserApiInfo[]>): RemoveListener => {
+  rendererOn(WIN_MAIN_RENDERER_EVENT_NAME.user_api_list_change, listener)
+  return () => {
+    rendererOff(WIN_MAIN_RENDERER_EVENT_NAME.user_api_list_change, listener)
+  }
 }
 export const sendUserApiRequest = async({ requestKey, data }: LX.UserApi.UserApiRequestParams): Promise<any> => {
   return rendererInvoke(WIN_MAIN_RENDERER_EVENT_NAME.request_user_api, {
@@ -333,6 +365,12 @@ export const saveManualVersionPrefs = async(prefs: unknown): Promise<void> => {
 }
 export const getManualVersionPrefs = async(): Promise<unknown> => {
   return rendererInvoke<string, unknown>(WIN_MAIN_RENDERER_EVENT_NAME.get_data, DATA_KEYS.manualVersionPrefs)
+}
+export const onManualVersionPrefsChange = (listener: LX.IpcRendererEventListenerParams<ManualVersionPrefsPayload>): RemoveListener => {
+  rendererOn(WIN_MAIN_RENDERER_EVENT_NAME.manual_version_prefs_change, listener)
+  return () => {
+    rendererOff(WIN_MAIN_RENDERER_EVENT_NAME.manual_version_prefs_change, listener)
+  }
 }
 
 

@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TRAY_AUTO_ID } from '@common/constants'
 import { createTrayImage, resolveTrayTheme } from './tray'
@@ -50,22 +51,22 @@ describe('macOS tray icon template image contract', () => {
   it('id=0 and TRAY_AUTO_ID load trayTemplate.png and set template image true on macOS', () => {
     ;(global as any).lx.theme.shouldUseDarkColors = true
     const img0 = createTrayImage(0) as any
-    expect(img0.path).toBe('/app/static/images/tray/trayTemplate.png')
+    expect(img0.path).toBe(path.join('/app/static', 'images/tray', 'trayTemplate.png'))
     expect(img0.setTemplateImage).toHaveBeenCalledExactlyOnceWith(true)
 
     ;(global as any).lx.theme.shouldUseDarkColors = false
     const imgAutoLight = createTrayImage(TRAY_AUTO_ID) as any
-    expect(imgAutoLight.path).toBe('/app/static/images/tray/trayTemplate.png')
+    expect(imgAutoLight.path).toBe(path.join('/app/static', 'images/tray', 'trayTemplate.png'))
     expect(imgAutoLight.setTemplateImage).toHaveBeenCalledExactlyOnceWith(true)
   })
 
   it('id=1 and id=2 load non-template icons and explicitly set template image false on macOS', () => {
     const imgOrigin = createTrayImage(1) as any
-    expect(imgOrigin.path).toBe('/app/static/images/tray/tray_origin.png')
+    expect(imgOrigin.path).toBe(path.join('/app/static', 'images/tray', 'tray_origin.png'))
     expect(imgOrigin.setTemplateImage).toHaveBeenCalledExactlyOnceWith(false)
 
     const imgBlack = createTrayImage(2) as any
-    expect(imgBlack.path).toBe('/app/static/images/tray/tray_black.png')
+    expect(imgBlack.path).toBe(path.join('/app/static', 'images/tray', 'tray_black.png'))
     expect(imgBlack.setTemplateImage).toHaveBeenCalledExactlyOnceWith(false)
   })
 

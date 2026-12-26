@@ -75,10 +75,22 @@ declare namespace LX {
     interface DislikeConfig {
       skipSnapshot: boolean
     }
+    interface UserApiConfig {
+      skipSnapshot: boolean
+    }
+    interface SettingConfig {
+      skipSnapshot: boolean
+    }
+    interface ManualVersionConfig {
+      skipSnapshot: boolean
+    }
     type ServerType = 'desktop-app' | 'server'
     interface EnabledFeatures {
       list?: false | ListConfig
       dislike?: false | DislikeConfig
+      userApi?: false | UserApiConfig
+      setting?: false | SettingConfig
+      manualVersion?: false | ManualVersionConfig
     }
     type SupportedFeatures = Partial<{ [k in keyof EnabledFeatures]: number }>
   }
