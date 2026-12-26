@@ -57,11 +57,18 @@ async function searchAndPlay(window, keyword, offset = 0) {
   const input = window.getByPlaceholder('Search for something...').first()
   await input.fill(keyword)
   await input.press('Enter')
-  await window.waitForTimeout(9000)
+  await window.waitForFunction(kw => decodeURIComponent(window.location.hash).includes(kw), keyword, { timeout: 5000 }).catch(() => {})
+  await window.waitForTimeout(800)
   await window.keyboard.press('Escape')
-  await window.waitForTimeout(500)
+  await window.waitForTimeout(300)
   await dismissOverlayModal(window)
   const row = window.locator('.list-item').nth(offset)
+  const waitDeadline = Date.now() + 25000
+  while (Date.now() < waitDeadline) {
+    const loading = await window.getByText('列表加载中').first().isVisible().catch(() => false)
+    if (!loading && await row.isVisible().catch(() => false)) break
+    await window.waitForTimeout(400)
+  }
   if (!(await row.isVisible().catch(() => false))) throw new Error(`搜索结果第 ${offset} 行不可见（网络受限？）`)
   await row.dblclick({ position: { x: 250, y: 10 } })
   await window.waitForTimeout(5000)

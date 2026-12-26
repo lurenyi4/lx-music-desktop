@@ -272,28 +272,94 @@ const isTolerable = (e) => TOLERATED_ERRORS.some(re => re.test(e))
 
   // ================= U3+U4 播放回退全链路 + 身份保护校验 =================
   await run(window, 'U3-主源失败→换提供方→备源接管播放（网络敏感）', async() => {
-    // 显式使用 kw 单源搜索（默认搜索为聚合 all，可能直接混入 tx 曲目跳过跨平台回退）
-    const kwSearchRoute = '#/search?' + new URLSearchParams({ source: 'kw', type: 'music', text: '周杰伦', page: '1' })
-    await nav(window, kwSearchRoute)
-    await window.locator('.list-item').nth(1).waitFor({ state: 'visible', timeout: 25000 })
-    const rowCount = await window.locator('.list-item').count()
-    if (rowCount < 2) throw new Error('搜索结果不足 2 行（网络受限）')
+    // 仅在搜索阶段用本地 Kuwo 协议响应替代易在海外 CI 节点超时的 search.kuwo.cn，
+    // 真实 kw SDK 仍执行完整解析与入列，播放回退链（findMusic + 备源接管）保持全真实调用。
+    const kwCatalog = [
+      {
+        MUSICRID: 'MUSIC_228908',
+        SONGNAME: '七里香',
+        ARTIST: '周杰伦',
+        ALBUM: '七里香',
+        ALBUMID: '18887',
+        DURATION: '299',
+        N_MINFO: 'level:standard,bitrate:128,format:mp3,size:4.6Mb',
+      },
+      {
+        MUSICRID: 'MUSIC_156498',
+        SONGNAME: '晴天',
+        ARTIST: '周杰伦',
+        ALBUM: '叶惠美',
+        ALBUMID: '18886',
+        DURATION: '269',
+        N_MINFO: 'level:standard,bitrate:128,format:mp3,size:4.2Mb',
+      },
+    ]
+    const kwServer = http.createServer((req, res) => {
+      req.resume()
+      res.setHeader('Content-Type', 'application/json')
+      if (req.url?.includes('tips.kuwo.cn')) {
+        res.end(JSON.stringify({ WORDITEMS: [] }))
+        return
+      }
+      res.end(JSON.stringify({ TOTAL: String(kwCatalog.length), SHOW: '1', abslist: kwCatalog }))
+    })
+    await new Promise(resolve => kwServer.listen(0, '127.0.0.1', resolve))
+    const kwPort = kwServer.address().port
+    try {
+      await window.evaluate(port => {
+        const nodeHttp = require('node:http')
+        const nodeHttps = require('node:https')
+        const originals = { http: nodeHttp.request, https: nodeHttps.request }
+        const kwHosts = new Set(['search.kuwo.cn', 'tips.kuwo.cn'])
+        for (const [name, client] of [['http', nodeHttp], ['https', nodeHttps]]) {
+          client.request = function(options, ...args) {
+            const rawHost = options && typeof options === 'object' ? String(options.hostname ?? options.host ?? '') : ''
+            const hostname = rawHost.split(':')[0]
+            if (!kwHosts.has(hostname)) return originals[name].call(this, options, ...args)
+            return originals.http.call(nodeHttp, {
+              ...options,
+              protocol: 'http:',
+              hostname: '127.0.0.1',
+              host: '127.0.0.1',
+              port,
+              path: `/${hostname}${options.path ?? '/'}`,
+              agent: undefined,
+            }, ...args)
+          }
+        }
+        window.__restoreKwSearchFixture = () => {
+          nodeHttp.request = originals.http
+          nodeHttps.request = originals.https
+        }
+      }, kwPort)
 
-    // 两首歌曲才能暴露“删除当前条目后自动跳下一曲”的回归。
-    for (const index of [0, 1]) {
-      await window.locator('.list-item').nth(index).click({ button: 'right', position: { x: 250, y: 10 } })
-      await window.waitForTimeout(900)
-      await clickOpenMenuItem(window, '添加到...')
-      await window.waitForTimeout(900)
-      const added = await window.evaluate(() => {
-        const b = Array.from(document.querySelectorAll('button'))
-          .find(x => x.getAttribute('aria-label') === '把该歌曲添加到「我的收藏」')
-        if (!b) return false
-        b.click()
-        return true
-      })
-      if (!added) throw new Error('添加弹窗内未找到「我的收藏」项')
-      await window.waitForTimeout(800)
+      // 显式使用 kw 单源搜索（默认搜索为聚合 all，可能直接混入 tx 曲目跳过跨平台回退）
+      const kwSearchRoute = '#/search?' + new URLSearchParams({ source: 'kw', type: 'music', text: '周杰伦', page: '1' })
+      await nav(window, kwSearchRoute)
+      await window.locator('.list-item').nth(1).waitFor({ state: 'visible', timeout: 25000 })
+      const rowCount = await window.locator('.list-item').count()
+      if (rowCount < 2) throw new Error('搜索结果不足 2 行（网络受限）')
+
+      // 两首歌曲才能暴露“删除当前条目后自动跳下一曲”的回归；第二首「晴天」将位于「我的收藏」首行。
+      for (const index of [0, 1]) {
+        await window.locator('.list-item').nth(index).click({ button: 'right', position: { x: 250, y: 10 } })
+        await window.waitForTimeout(900)
+        await clickOpenMenuItem(window, '添加到...')
+        await window.waitForTimeout(900)
+        const added = await window.evaluate(() => {
+          const b = Array.from(document.querySelectorAll('button'))
+            .find(x => x.getAttribute('aria-label') === '把该歌曲添加到「我的收藏」')
+          if (!b) return false
+          b.click()
+          return true
+        })
+        if (!added) throw new Error('添加弹窗内未找到「我的收藏」项')
+        await window.waitForTimeout(800)
+      }
+    } finally {
+      await window.evaluate(() => { window.__restoreKwSearchFixture?.() }).catch(() => {})
+      kwServer.closeAllConnections?.()
+      await new Promise(resolve => kwServer.close(resolve))
     }
     await window.waitForTimeout(2000)
     const sourcesBefore = sqlite(profileDir, "SELECT DISTINCT source FROM my_list_music_info WHERE listId='love'")
