@@ -6,6 +6,7 @@ import {
   createManualVersion,
   exportManualVersionPrefsSnapshot,
   hydrateManualVersionPrefs,
+  planPayloadManualVersionMerge,
   planRemoteManualVersionReconcile,
   type ConfirmedManualVersion,
   type ManualVersionPrefsPayload,
@@ -139,10 +140,42 @@ export const createManualVersionStore = (storage: ManualVersionStorage) => {
     await task.catch(() => {})
   }
 
+  /** Monotonically merge a backup/imported ManualVersionPrefsPayload and persist to disk. */
+  const mergeManualVersionPrefs = async(rawPayload: unknown): Promise<ManualVersionPrefsPayload> => {
+    await initManualVersionPrefs()
+    if (hydrateFailed) return exportManualVersionPrefsSnapshot()
+    const task = writeChain.then(async() => {
+      const plan = planPayloadManualVersionMerge(rawPayload)
+      if (!plan) return exportManualVersionPrefsSnapshot()
+      await storage.save(plan.payload)
+      commitManualVersionRecords(plan.updates)
+      return plan.payload
+    })
+    writeChain = task.then(() => {}, () => {})
+    return task
+  }
+
+  /** Apply a payload already persisted by main-process remote sync into reactive memory without echoing back to disk. */
+  const applyRemoteManualVersionPrefs = async(rawPayload: unknown): Promise<void> => {
+    await initManualVersionPrefs()
+    if (hydrateFailed) return
+    const task = writeChain.then(async() => {
+      const plan = planPayloadManualVersionMerge(rawPayload)
+      if (!plan) return
+      commitManualVersionRecords(plan.updates)
+    })
+    writeChain = task.catch((err) => {
+      console.warn('[manualVersionStore] 应用远端换源偏好失败', err)
+    })
+    await task.catch(() => {})
+  }
+
   return {
     initManualVersionPrefs,
     confirmManualVersion,
     reconcileSyncedManualVersions,
+    mergeManualVersionPrefs,
+    applyRemoteManualVersionPrefs,
     isDegraded: () => hydrateFailed,
     isHydrated: () => hydrated,
   }
@@ -156,3 +189,5 @@ const defaultStore = createManualVersionStore({
 export const initManualVersionPrefs = defaultStore.initManualVersionPrefs
 export const confirmManualVersion = defaultStore.confirmManualVersion
 export const reconcileSyncedManualVersions = defaultStore.reconcileSyncedManualVersions
+export const mergeManualVersionPrefs = defaultStore.mergeManualVersionPrefs
+export const applyRemoteManualVersionPrefs = defaultStore.applyRemoteManualVersionPrefs

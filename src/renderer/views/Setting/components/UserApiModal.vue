@@ -14,6 +14,9 @@ material-modal(:show="modelValue" bg-close teleport="#view" @close="handleClose"
           div
             base-checkbox(v-if="appSetting['common.apiSource'] != api.id" :id="`user_api_backup_${api.id}`" :model-value="isBackup(api.id)" :class="$style.checkbox" :label="$t('user_api__backup_label')" @change="handleToggleBackup(api, $event)")
             base-checkbox(:id="`user_api_${api.id}`" v-model="api.allowShowUpdateAlert" :class="$style.checkbox" :label="$t('user_api__allow_show_update_alert')" @change="handleChangeAllowUpdateAlert(api, $event)")
+        base-btn(:class="$style.listBtn" outline :aria-label="$t('user_api__btn_export')" @click.stop="handleExport(api)")
+          svg(v-once version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve")
+            use(xlink:href="#icon-download-2")
         base-btn(:class="$style.listBtn" outline :aria-label="$t('user_api__btn_remove')" @click.stop="handleRemove(index)")
           svg(v-once version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 212.982 212.982" space="preserve")
             use(xlink:href="#icon-delete")
@@ -28,14 +31,15 @@ material-modal(:show="modelValue" bg-close teleport="#view" @close="handleClose"
     div(:class="$style.footer")
       base-btn(:class="$style.footerBtn" @click="isShowOnlineImportModal = true") {{ $t('user_api__btn_import_online') }}
       base-btn(:class="$style.footerBtn" @click="handleImport") {{ $t('user_api__btn_import') }}
-      //- base-btn(:class="$style.footerBtn" @click="handleExport") {{ $t('user_api__btn_export') }}
+      base-btn(:class="$style.footerBtn" :disabled="!apiList.length" @click="handleExport()") {{ $t('user_api__btn_export') }}
     UserApiOnlineImportModal(v-model:show="isShowOnlineImportModal" @import="importUserApi")
 </template>
 
 <script>
-import { importUserApi, removeUserApi, showSelectDialog, setAllowShowUserApiUpdateAlert } from '@renderer/utils/ipc'
-import { readFile } from '@common/utils/nodejs'
+import { exportUserApiScript, importUserApi, openSaveDir, removeUserApi, showSelectDialog, setAllowShowUserApiUpdateAlert } from '@renderer/utils/ipc'
+import { readFile, saveStrToFile } from '@common/utils/nodejs'
 import { openUrl } from '@common/utils/electron'
+import { filterFileName } from '@renderer/utils'
 import apiSourceInfo from '@renderer/utils/musicSdk/api-source-info'
 import { userApi } from '@renderer/store'
 import { appSetting, updateSetting } from '@renderer/store/setting'
@@ -143,8 +147,19 @@ export default {
         })
       })
     },
-    handleExport() {
-
+    async handleExport(api) {
+      const target = api ?? this.apiList.find(item => item.id === appSetting['common.apiSource']) ?? this.apiList[0]
+      if (!target) return
+      const script = await exportUserApiScript(target.id)
+      if (!script) return
+      const fileBase = filterFileName(target.name || target.id) || target.id
+      const result = await openSaveDir({
+        title: this.$t('user_api__btn_export'),
+        defaultPath: `${fileBase}.js`,
+      })
+      if (result.canceled || !result.filePath) return
+      const savePath = result.filePath.endsWith('.js') ? result.filePath : `${result.filePath}.js`
+      await saveStrToFile(savePath, script)
     },
     async handleRemove(index) {
       const api = this.apiList[index]
@@ -277,6 +292,9 @@ export default {
   display: flex;
   justify-content: center;
   align-items: center;
+  + .listBtn {
+    margin-left: 8px;
+  }
   svg {
     width: 60%;
   }

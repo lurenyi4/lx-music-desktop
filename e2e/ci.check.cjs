@@ -80,7 +80,7 @@ describe('CI release gate', () => {
   })
   it('requires all native tests and package jobs before accepting success', () => {
     const workflow = read('validate.yml')
-    assert.deepEqual(workflow.jobs.test.strategy.matrix.os.sort(), ['macos-latest', 'ubuntu-latest', 'windows-latest'])
+    assert.deepEqual(workflow.jobs.test.strategy.matrix.os.sort(), ['macos-15-intel', 'ubuntu-latest', 'windows-latest'])
     const commands = workflow.jobs.test.steps.map(step => step.run ?? '').join('\n')
     for (const command of ['npm run test:ci', 'npm run lint', 'npm run typecheck', 'npm test', 'npm run build', 'npm run test:e2e:platform', 'npm run test:e2e:radio', 'npm run test:e2e:sync', 'npm run test:e2e:user-api']) assert.ok(commands.includes(command), command)
     const diagnostics = workflow.jobs.test.steps.find(step => step.name === 'Upload Electron failure diagnostics')
@@ -138,6 +138,21 @@ describe('CI release gate', () => {
       }
     })
   }
+  it('configures fork validation on master, tag/dispatch releases with write permission, and dynamic publish target', () => {
+    const buildTest = read('build-test.yml')
+    assert.ok(buildTest.on.push.branches.includes('master'), 'build-test.yml must validate pushes to master')
+    const release = read('release.yml')
+    assert.equal(release.permissions?.contents, 'write', 'release.yml must grant contents: write for GitHub release publishing')
+    assert.equal(release.env?.CSC_IDENTITY_AUTO_DISCOVERY, 'false')
+    assert.ok(release.on.push?.tags?.includes('v*'), 'release.yml must trigger on v* tags')
+    assert.ok('workflow_dispatch' in release.on, 'release.yml must support manual workflow_dispatch')
+    assert.equal(release.on.push?.branches, undefined, 'release.yml must not auto-publish on every master branch push')
+    const publishVersionInfo = read('publish-version-info.yml')
+    assert.equal(publishVersionInfo.jobs.dispatch.if, "github.repository == 'lyswhut/lx-music-desktop'")
+    const buildPackSource = fs.readFileSync(path.join(__dirname, '../build-config/build-pack.js'), 'utf8')
+    assert.match(buildPackSource, /process\.env\.GITHUB_REPOSITORY/)
+    assert.doesNotMatch(buildPackSource, /owner:\s*'lyswhut'/)
+  })
 })
 
 describe('SQLite binding preparation', () => {

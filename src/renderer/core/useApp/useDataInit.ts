@@ -1,4 +1,4 @@
-import { getPlayInfo } from '@renderer/utils/ipc'
+import { getPlayInfo, onManualVersionPrefsChange } from '@renderer/utils/ipc'
 import music from '@renderer/utils/musicSdk'
 import { log } from '@common/utils'
 import { getListMusics, getUserLists, registerAction } from '@renderer/store/list/action'
@@ -10,7 +10,7 @@ import { onBeforeUnmount } from '@common/utils/vueTools'
 import { appSetting } from '@renderer/store/setting'
 import { playMusicInfo } from '@renderer/store/player/state'
 import { initDislikeInfo, registerRemoteDislikeAction } from '@renderer/core/dislikeList'
-import { initManualVersionPrefs } from '@renderer/core/music/manualVersionStore'
+import { applyRemoteManualVersionPrefs, initManualVersionPrefs } from '@renderer/core/music/manualVersionStore'
 
 const initPrevPlayInfo = async() => {
   const info = await getPlayInfo()
@@ -35,10 +35,12 @@ export default () => {
 
   let unregister: null | (() => void) = null
   let unregisterDislikeEvent: null | (() => void) = null
+  let unregisterManualVersionEvent: null | (() => void) = null
 
   onBeforeUnmount(() => {
     if (unregister) unregister()
     if (unregisterDislikeEvent) unregisterDislikeEvent()
+    if (unregisterManualVersionEvent) unregisterManualVersionEvent()
   })
 
   return async() => {
@@ -53,6 +55,9 @@ export default () => {
     })
     window.lxData.userLists = await getUserLists() // 获取用户列表
     unregisterDislikeEvent = registerRemoteDislikeAction()
+    unregisterManualVersionEvent = onManualVersionPrefsChange(({ params: payload }) => {
+      void applyRemoteManualVersionPrefs(payload)
+    })
     await initDislikeInfo() // 获取不喜欢列表
     await initManualVersionPrefs() // 水合跨列表手动换源偏好（必须早于恢复上次播放与列表自动更新）
     await initPrevPlayInfo().catch(err => {

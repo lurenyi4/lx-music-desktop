@@ -33,6 +33,8 @@ import {
 import {
   showSelectDialog,
   openSaveDir,
+  getPortableUserApis,
+  importPortableUserApis,
 } from '@renderer/utils/ipc'
 // import { currentStting } from '../setting'
 import { dialog } from '@renderer/plugins/Dialog'
@@ -42,8 +44,17 @@ import { getListMusics, overwriteListFull, overwriteListMusics } from '@renderer
 import { LIST_IDS } from '@common/constants'
 import { defaultList, loveList, userLists } from '@renderer/store/list/state'
 import { appSetting, updateSetting } from '@renderer/store/setting'
-import { stripSensitiveSetting } from '@renderer/utils/sensitiveSetting'
-import migrateSetting from '@common/utils/migrateSetting'
+import { userApi } from '@renderer/store'
+import { dislikeInfo } from '@renderer/store/dislikeList'
+import { overwirteDislikeInfo } from '@renderer/core/dislikeList'
+import { exportManualVersionPrefsSnapshot } from '@renderer/core/music/version'
+import { mergeManualVersionPrefs } from '@renderer/core/music/manualVersionStore'
+import {
+  applyExtendedBackupPayload,
+  buildAllDataV2BackupPayload,
+  buildSettingV2BackupPayload,
+  prepareImportedSettingPatch,
+} from '@renderer/utils/backupInterop'
 
 
 export default {
@@ -125,15 +136,23 @@ export default {
       const loveList = allLists.shift().list
       await overwriteListFull({ defaultList, loveList, userList: allLists })
     }
-    const importOldSettingData = (setting) => {
-      console.log(setting)
-      setting = migrateSetting(setting)
-      setting['common.isAgreePact'] = false
-      updateSetting(setting)
-    }
-    const importNewSettingData = (setting) => {
-      setting['common.isAgreePact'] = false
-      updateSetting(setting)
+    const applyImportedSetting = async(rawSetting, configData) => {
+      const { remappedApi, latestApiList } = await applyExtendedBackupPayload(configData, {
+        importPortableUserApis,
+        onApiListUpdated(apiList) {
+          userApi.list = apiList
+        },
+        overwriteDislikeRules: overwirteDislikeInfo,
+        mergeManualVersionPrefs,
+      })
+      const availableApiIds = new Set((latestApiList ?? userApi.list).map(api => api.id))
+      const patch = prepareImportedSettingPatch({
+        rawSetting,
+        explicitPlatform: configData?.platform,
+        remappedApi,
+        availableApiIds,
+      })
+      if (Object.keys(patch).length) updateSetting(patch)
     }
 
 
@@ -149,12 +168,12 @@ export default {
         case 'allData':
           // 兼容0.6.2及以前版本的列表数据
           if (allData.defaultList) await overwriteListMusics({ listId: LIST_IDS.DEFAULT, musicInfos: filterMusicList(allData.defaultList.list.map(m => toNewMusicInfo(m))) })
-          else await importOldListData(allData.playList)
-          importOldSettingData(allData.setting)
+          else if (Array.isArray(allData.playList)) await importOldListData(allData.playList)
+          await applyImportedSetting(allData.setting, allData)
           break
         case 'allData_v2':
-          await importNewListData(allData.playList)
-          importNewSettingData(allData.setting)
+          if (Array.isArray(allData.playList)) await importNewListData(allData.playList)
+          await applyImportedSetting(allData.setting, allData)
           break
         default: { showImportTip(allData.type) }
       }
@@ -181,11 +200,17 @@ export default {
     }
 
     const exportAllData = async(path) => {
-      let allData = {
-        type: 'allData_v2',
-        setting: stripSensitiveSetting(appSetting),
-        playList: await getAllLists(),
-      }
+      const [playList, userApiData] = await Promise.all([
+        getAllLists(),
+        getPortableUserApis(),
+      ])
+      const allData = buildAllDataV2BackupPayload({
+        setting: appSetting,
+        playList,
+        dislikeRules: dislikeInfo.rules,
+        manualVersionPrefs: exportManualVersionPrefsSnapshot(),
+        userApiData,
+      })
       void window.lx.worker.main.saveLxConfigFile(path, allData)
     }
     const handleExportAllData = () => {
@@ -198,11 +223,9 @@ export default {
       })
     }
 
-    const exportSetting = (path) => {
-      const data = {
-        type: 'setting_v2',
-        data: stripSensitiveSetting(appSetting),
-      }
+    const exportSetting = async(path) => {
+      const userApiData = await getPortableUserApis()
+      const data = buildSettingV2BackupPayload(appSetting, userApiData)
       void window.lx.worker.main.saveLxConfigFile(path, data)
     }
     const handleExportSetting = () => {
@@ -211,7 +234,7 @@ export default {
         defaultPath: 'lx_setting_v2.lxmc',
       }).then(result => {
         if (result.canceled) return
-        exportSetting(result.filePath)
+        void exportSetting(result.filePath)
       })
     }
 
@@ -225,10 +248,8 @@ export default {
 
       switch (settingData.type) {
         case 'setting':
-          importOldSettingData(settingData.data)
-          break
         case 'setting_v2':
-          importNewSettingData(settingData.data)
+          await applyImportedSetting(settingData.data, settingData)
           break
         default: { showImportTip(settingData.type) }
       }

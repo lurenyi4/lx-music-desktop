@@ -282,6 +282,7 @@ it('read-only getNextPlayMusicInfo preview in random mode does not wipe playedLi
   await release()
   const previewed = await preview
   expect(previewed).not.toBeNull()
+  if (!previewed) throw new Error('expected previewed')
   // Read-only preview must leave playedList intact
   expect(playedList.map(entry => entry.musicInfo.id)).toEqual(['a', 'b'])
 
@@ -289,7 +290,7 @@ it('read-only getNextPlayMusicInfo preview in random mode does not wipe playedLi
   await next
   // Once playNext commits using the cached random pick, playedList resets and appends the newly played song
   expect(playedList).toHaveLength(1)
-  expect(playedList[0].musicInfo.id).toBe(previewed!.musicInfo.id)
+  expect(playedList[0].musicInfo.id).toBe(previewed.musicInfo.id)
 })
 
 it('removing the last song in singleLoop wraps around to index 0 instead of stopping', async() => {
@@ -354,12 +355,13 @@ it('removing a temporary track after full-round random preview resets playedList
   await release()
   const previewed = await preview
   expect(previewed).not.toBeNull()
+  if (!previewed) throw new Error('expected previewed')
   expect(playedList).toHaveLength(2)
 
   // Removing the temporary track commits promisedNext and must clear the exhausted playedList first
   await removeCurrentPlaybackEntry()
   expect(playMusicInfo.isTempPlay).toBe(false)
-  expect(playMusicInfo.musicInfo?.id).toBe(previewed!.musicInfo.id)
+  expect(playMusicInfo.musicInfo?.id).toBe(previewed.musicInfo.id)
   expect(playedList).toHaveLength(1)
-  expect(playedList[0].musicInfo.id).toBe(previewed!.musicInfo.id)
+  expect(playedList[0].musicInfo.id).toBe(previewed.musicInfo.id)
 })
