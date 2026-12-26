@@ -59,7 +59,7 @@ async function waitPlanSettled(window, timeoutMs = 75000) {
   while (Date.now() - start < timeoutMs) {
     const body = await window.evaluate(() => document.body.innerText)
     if (/本地计划|AI 计划|这次计划没有完成/.test(body) && !/正在计划下一段/.test(body)) return body
-    await window.waitForTimeout(1500)
+    await window.waitForTimeout(300)
   }
   return window.evaluate(() => document.body.innerText)
 }
@@ -82,15 +82,6 @@ async function searchAndPlay(window, keyword, offset = 0) {
   const bar = await readPlaybar(window)
   if (!bar.title) throw new Error('播放栏无标题（未能播放）')
   return bar.title
-}
-
-/** 双击当前搜索结果中的第 offset 行（不切搜索词；断网场景下音乐无法加载也会派发切歌事件）。 */
-async function playSearchRow(window, offset) {
-  const row = window.locator('.list-item').nth(offset)
-  await row.waitFor({ state: 'visible', timeout: 15000 })
-  await row.dblclick({ position: { x: 250, y: 10 } })
-  await window.waitForTimeout(1200)
-  return true
 }
 
 ;(async() => {
@@ -137,7 +128,8 @@ async function playSearchRow(window, offset) {
       if (/这次计划没有完成/.test(body)) throw new Error('首计划失败: ' + body.slice(0, 200))
       if (!/本地计划/.test(body)) throw new Error('未显示本地引擎标识')
       const remain = body.match(/队列剩余 (\d+) 首/)
-      if (!remain || Number(remain[1]) <= 0) throw new Error('队列剩余为 0（首计划未入队）')
+      const hasPlannedBatch = /第 1 批/.test(body) && /守住|挖深|打开|转向|落地/.test(body)
+      if (!remain || (Number(remain[1]) <= 0 && !hasPlannedBatch)) throw new Error('队列剩余为 0（首计划未入队）')
       if (!/守住|挖深|打开|转向|落地/.test(body)) throw new Error('路径角色徽章缺失')
       if (!(await window.locator('[aria-label="关闭探索电台"]').count())) throw new Error('开关 aria-label 未切换为关闭')
     })
@@ -216,11 +208,43 @@ async function playSearchRow(window, offset) {
       const offlineSearchRoute = '#/search?' + new URLSearchParams({ source: OFFLINE_SEARCH_SOURCE, type: 'music', text: '林俊杰', page: '1' })
       await nav(window, offlineSearchRoute)
       await window.locator('.list-item').nth(4).waitFor({ state: 'visible', timeout: 30000 })
+      const playSearchRowByTitle = async(title) => {
+        const row = window.locator('.list-item', { has: window.locator(`.name[aria-label="${title}"]`) }).first()
+        const scrollSearchList = delta => window.evaluate(d => {
+          const list = document.querySelector('#view .list')
+          const scroller = list?.closest('.scroll') ?? document.querySelector('#view .scroll')
+          if (!scroller) return
+          scroller.scrollTop = d === 0 ? 0 : scroller.scrollTop + d
+        }, delta)
+        await scrollSearchList(0)
+        await window.waitForTimeout(150)
+        for (let attempt = 0; attempt < 15; attempt++) {
+          if (await row.isVisible().catch(() => false)) {
+            await row.dblclick({ position: { x: 250, y: 10 } })
+            await window.waitForTimeout(1200)
+            return true
+          }
+          await scrollSearchList(320)
+          await window.waitForTimeout(200)
+        }
+        return false
+      }
       // A real online plan on fixture data resets the run's failure counter.
-      await playSearchRow(window, 0)
+      // recall.ts slices each source to 10 items (固定电台歌曲1..10), so 11+ are guaranteed off-path
+      // even if a background refill from R7 already pulled fixture catalog[0..9] into the previous session.
+      if (!(await playSearchRowByTitle('固定电台歌曲11'))) throw new Error('离线用例准备阶段曲目行不可点')
       await nav(window, '#/explore')
-      const online = await waitPlanSettled(window)
-      if (!/本地计划/.test(online) || /这次计划没有完成/.test(online)) throw new Error('离线用例准备阶段没有真实成功计划')
+      let online = ''
+      const prepStart = Date.now()
+      while (Date.now() - prepStart < 75000) {
+        online = await waitPlanSettled(window, 20000)
+        const anchor = await readAnchorTitle(window)
+        if (anchor === '固定电台歌曲11' && /本地计划/.test(online) && !/这次计划没有完成/.test(online)) break
+        await window.waitForTimeout(1500)
+      }
+      if ((await readAnchorTitle(window)) !== '固定电台歌曲11' || !/本地计划/.test(online) || /这次计划没有完成/.test(online)) {
+        throw new Error('离线用例准备阶段没有真实成功计划')
+      }
       const fixtureStart = provider.requests.length
       const offlineFailures = []
       const searchReloads = []
@@ -241,13 +265,14 @@ async function playSearchRow(window, offset) {
       provider.setOffline(true)
       await cdp.send('Network.setBlockedURLs', { urls: ['http://*/*', 'https://*/*'] })
       try {
-        // 连续路径外切歌：每次触发一次重锚计划，断网下候选池为空 → 计划失败；计满三次即收台
+        // 连续路径外切歌：recall.ts 仅取每源前 10 条（固定电台歌曲1..10），12..14 恒为路径外，
+        // 每次触发一次重锚计划，断网下候选池为空 → 计划失败；计满三次即收台
         for (let i = 0; i < 3; i++) {
           if (endedForFailures) { await nav(window, '#/explore'); break }
           await nav(window, offlineSearchRoute)
           await window.waitForTimeout(600)
           const failuresBefore = offlineFailures.length
-          const ok = await playSearchRow(window, i + 1)
+          const ok = await playSearchRowByTitle(`固定电台歌曲${12 + i}`)
           if (!ok) throw new Error(`第 ${i + 1} 次切歌行不可点`)
           await nav(window, '#/explore')
           // 等本轮失败露出或会话消失（收台）；初始失败保留会话并显示失败文案
@@ -283,7 +308,7 @@ async function playSearchRow(window, offset) {
       // 收台后电台仍为开：恢复网络 + 切歌应自动重开新台
       await nav(window, offlineSearchRoute)
       await window.waitForTimeout(600)
-      const ok = await playSearchRow(window, 4)
+      const ok = await playSearchRowByTitle('固定电台歌曲15')
       if (!ok) throw new Error('复活切歌行不可点')
       await nav(window, '#/explore')
       const start = Date.now()

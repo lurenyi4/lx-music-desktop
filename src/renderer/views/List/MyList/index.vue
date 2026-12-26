@@ -3,23 +3,25 @@
     <div :class="$style.listHeader">
       <h2 :class="$style.listsTitle">{{ $t('my_list') }}</h2>
       <div :class="$style.headerBtns">
-        <button :class="$style.listsAdd" :aria-label="$t('lists__new_list_btn')" @click="isShowNewList = true">
+        <button type="button" :class="$style.listsAdd" :aria-label="$t('lists__new_list_btn')" @click="isShowNewList = true">
           <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="70%" viewBox="0 0 24 24" space="preserve">
             <use xlink:href="#icon-list-add" />
           </svg>
         </button>
-        <button :class="$style.listsAdd" :aria-label="$t('list_update_modal__title')" @click="isShowListUpdateModal = true">
+        <button type="button" :class="$style.listsAdd" :aria-label="$t('list_update_modal__title')" @click="isShowListUpdateModal = true">
           <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" style="transform: rotate(45deg);" height="70%" viewBox="0 0 24 24" space="preserve">
             <use xlink:href="#icon-refresh" />
           </svg>
         </button>
       </div>
     </div>
-    <ul ref="dom_lists_list" class="scroll" :class="[$style.listsContent, { [$style.sortable]: isModDown }]">
+    <ul ref="dom_lists_list" role="listbox" class="scroll" :class="[$style.listsContent, { [$style.sortable]: isModDown }]">
       <li
         class="default-list" :class="[$style.listsItem, {[$style.active]: defaultList.id == listId}, {[$style.clicked]: rightClickItemIndex == -2}, {[$style.fetching]: fetchingListStatus[defaultList.id]}]"
+        role="option" tabindex="0"
         :aria-label="$t(defaultList.name)" :aria-selected="defaultList.id == listId"
         @contextmenu="handleListsItemRigthClick($event, -2)" @click="handleListToggle(defaultList.id)"
+        @keydown="handleListKeydown($event, defaultList.id)"
       >
         <!-- <div v-if="defaultList.id == listId" :class="$style.activeIcon">
           <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="40%" viewBox="0 0 451.846 451.847" space="preserve">
@@ -35,8 +37,10 @@
       </li>
       <li
         class="default-list" :class="[$style.listsItem, {[$style.active]: loveList.id == listId}, {[$style.clicked]: rightClickItemIndex == -1}, {[$style.fetching]: fetchingListStatus[loveList.id]}]"
+        role="option" tabindex="0"
         :aria-label="$t(loveList.name)" :aria-selected="loveList.id == listId"
         @contextmenu="handleListsItemRigthClick($event, -1)" @click="handleListToggle(loveList.id)"
+        @keydown="handleListKeydown($event, loveList.id)"
       >
         <span :class="$style.listsLabel">
           <transition name="list-active">
@@ -49,9 +53,13 @@
         v-for="(item, index) in userLists"
         :key="item.id" class="user-list"
         :class="[$style.listsItem, {[$style.active]: item.id == listId}, {[$style.clicked]: rightClickItemIndex == index}, {[$style.fetching]: fetchingListStatus[item.id]}]"
-        :data-index="index" :aria-label="item.name" :aria-selected="defaultList.id == listId" @contextmenu="handleListsItemRigthClick($event, index)"
+        role="option" tabindex="0"
+        :data-index="index" :aria-label="item.name" :aria-selected="item.id == listId"
+        @contextmenu="handleListsItemRigthClick($event, index)"
+        @click="handleUserListClick($event, item.id)"
+        @keydown="handleListKeydown($event, item.id)"
       >
-        <span :class="$style.listsLabel" @click="handleListToggle(item.id, index + 2)">
+        <span :class="$style.listsLabel">
           <transition name="list-active">
             <svg-icon v-if="item.id == listId" name="angle-right-solid" :class="$style.activeIcon" />
           </transition>
@@ -60,14 +68,14 @@
         </span>
         <base-input
           :class="$style.listsInput" type="text" :value="item.name"
-          :placeholder="item.name" @keyup.enter="handleSaveListName(index, $event)" @blur="handleSaveListName(index, $event)"
+          :placeholder="item.name" @click.stop @keydown.enter="handleRenameEnter" @blur="handleSaveListName(index, $event)"
         />
       </li>
       <transition enter-active-class="animated-fast slideInLeft" leave-active-class="animated-fast fadeOut" @after-leave="isNewListLeave = false" @after-enter="$refs.dom_listsNewInput.focus()">
         <li v-if="isShowNewList" :class="[$style.listsItem, $style.listsNew, {[$style.newLeave]: isNewListLeave}]">
           <base-input
             ref="dom_listsNewInput" :class="$style.listsInput" type="text" :placeholder="$t('lists__new_list_input')"
-            @keyup.enter="handleCreateList" @blur="handleCreateList"
+            @keydown.enter="handleCreateListEnter" @blur="handleCreateList"
           />
         </li>
       </transition>
@@ -198,6 +206,32 @@ export default {
       }).catch(_ => _)
     }
 
+    const handleUserListClick = (event, id) => {
+      if (isModDown.value) return
+      if (event.target instanceof HTMLElement && event.target.closest('input')) return
+      handleListToggle(id)
+    }
+
+    const handleListKeydown = (event, id) => {
+      if (event.target !== event.currentTarget) return
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        handleListToggle(id)
+      }
+    }
+
+    const handleRenameEnter = (event) => {
+      if (event.isComposing || event.keyCode === 229) return
+      event.preventDefault()
+      void handleSaveListName()
+    }
+
+    const handleCreateListEnter = (event) => {
+      if (event.isComposing || event.keyCode === 229) return
+      event.preventDefault()
+      void handleCreateList(event)
+    }
+
     const handleMenuClick = (action) => {
       if (rightClickItemIndex.value < -2) return
       let index = rightClickItemIndex.value
@@ -244,6 +278,10 @@ export default {
       menus,
       menuLocation,
       handleListToggle,
+      handleUserListClick,
+      handleListKeydown,
+      handleRenameEnter,
+      handleCreateListEnter,
       isModDown,
       hideMenu: handleMenuClick,
     }
@@ -312,6 +350,13 @@ export default {
     background-color: var(--ui-surface-hover);
     color: var(--color-primary);
   }
+  &:focus-visible {
+    opacity: 1 !important;
+    background-color: var(--ui-surface-hover);
+    color: var(--color-primary);
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
 }
 .listsContent {
   flex: auto;
@@ -342,6 +387,10 @@ export default {
   margin-bottom: 2px;
   transition: color @transition-fast, background-color @transition-fast, opacity @transition-fast;
   background-color: transparent;
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
   &:not(.active) {
     &:hover {
       background-color: var(--ui-surface-hover);

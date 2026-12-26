@@ -1,13 +1,22 @@
 <template>
   <teleport :to="teleport">
     <div v-if="showModal" ref="dom_container" :class="$style.container">
-      <transition enter-active-class="animated fadeIn" leave-active-class="animated fadeOut">
+      <transition :enter-active-class="backdropInClass" :leave-active-class="backdropOutClass">
         <div v-show="showContent" :class="[$style.modal, {[$style.filter]: filter}]" @click="bgClose && close()">
-          <transition :enter-active-class="inClass" :leave-active-class="outClass" @after-enter="$emit('after-enter', $event)" @after-leave="handleAfterLeave">
-            <div v-show="showContent" :class="$style.content" :style="contentStyle" @click.stop>
+          <transition :enter-active-class="enterActiveClass" :leave-active-class="leaveActiveClass" @after-enter="$emit('after-enter', $event)" @after-leave="handleAfterLeave">
+            <div
+              v-show="showContent"
+              ref="dom_content"
+              :class="$style.content"
+              :style="contentStyle"
+              role="dialog"
+              aria-modal="true"
+              tabindex="-1"
+              @click.stop
+            >
               <header :class="$style.header">
-                <button v-if="closeBtn" type="button" @click="close">
-                  <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 212.982 212.982" space="preserve">
+                <button v-if="closeBtn" ref="dom_closeBtn" type="button" :aria-label="closeLabel" @click="close">
+                  <svg aria-hidden="true" version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 212.982 212.982" space="preserve">
                     <use xlink:href="#icon-delete" />
                   </svg>
                 </button>
@@ -23,10 +32,29 @@
 
 <script>
 import { getRandom } from '@common/utils/common'
-import { nextTick } from '@common/utils/vueTools'
+import { computed, nextTick } from '@common/utils/vueTools'
 import { appSetting } from '@renderer/store/setting'
+import { useI18n } from '@renderer/plugins/i18n'
 
 let modalCount = 0
+const openModalStack = []
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'area[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+  '[contenteditable="true"]',
+].join(', ')
+
+const isEditableElement = el => {
+  if (!el || typeof el.tagName !== 'string') return false
+  const tagName = el.tagName
+  return tagName === 'INPUT' || tagName === 'TEXTAREA' || Boolean(el.isContentEditable)
+}
+
 export default {
   props: {
     show: {
@@ -67,6 +95,13 @@ export default {
     },
   },
   emits: ['after-enter', 'after-leave', 'close'],
+  setup() {
+    const t = useI18n()
+    const closeLabel = computed(() => t('close'))
+    return {
+      closeLabel,
+    }
+  },
   data() {
     return {
       animates: [
@@ -139,13 +174,16 @@ export default {
       //   'slideOutUp',
       //   'hinge',
       // ],
-      inClass: 'animated jackInTheBox',
-      outClass: 'animated slideOutRight',
+      inClass: '',
+      outClass: '',
       showModal: false,
       showContent: false,
       modalCount: false,
       isModalCounted: false,
       isAddedClass: false,
+      keydownHandler: null,
+      docKeydownHandler: null,
+      prevFocusEl: null,
       // ai: 0,
     }
   },
@@ -162,6 +200,18 @@ export default {
     filter() {
       return this.teleport == '#root' || this.modalCount > 1
     },
+    enterActiveClass() {
+      return this.inClass || this.$style.modalIn
+    },
+    leaveActiveClass() {
+      return this.outClass || this.$style.modalOut
+    },
+    backdropInClass() {
+      return this.inClass ? 'animated fadeIn' : this.$style.backdropIn
+    },
+    backdropOutClass() {
+      return this.outClass ? 'animated fadeOut' : this.$style.backdropOut
+    },
   },
   watch: {
     show(val) {
@@ -177,7 +227,9 @@ export default {
       this.isModalCounted = false
       if (modalCount > 0) modalCount--
     }
+    this.unbindFocusManagement()
     this.removeClass()
+    this.restoreFocus()
   },
   methods: {
     handleShowChange(val) {
@@ -191,6 +243,10 @@ export default {
           this.isModalCounted = true
           this.modalCount = ++modalCount
         }
+        if (!this.keydownHandler) {
+          this.prevFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null
+          this.bindFocusManagement()
+        }
         this.showModal = true
         void nextTick(() => {
           if (!this.show) this.showModal = false
@@ -201,14 +257,132 @@ export default {
             this.isAddedClass = true
           }
           this.showContent = true
+          void nextTick(() => {
+            this.focusInitialElement()
+          })
         })
       } else {
         if (this.isModalCounted) {
           this.isModalCounted = false
           if (modalCount > 0) this.modalCount = --modalCount
         }
+        this.unbindFocusManagement()
         this.removeClass()
         this.showContent = false
+        this.restoreFocus()
+      }
+    },
+    bindFocusManagement() {
+      if (!openModalStack.includes(this)) openModalStack.push(this)
+      if (!this.keydownHandler) {
+        this.keydownHandler = event => { this.handleKeydown(event) }
+        this.docKeydownHandler = event => {
+          if (event.target === document) this.handleKeydown(event)
+        }
+        // Listen on documentElement in bubble phase so inner widgets (Menu, Selection)
+        // handle Escape first, while Modal still runs before keyBind's document bubble listener.
+        document.documentElement.addEventListener('keydown', this.keydownHandler)
+        document.addEventListener('keydown', this.docKeydownHandler)
+      }
+    },
+    unbindFocusManagement() {
+      const idx = openModalStack.indexOf(this)
+      if (idx !== -1) openModalStack.splice(idx, 1)
+      if (this.keydownHandler) {
+        document.documentElement.removeEventListener('keydown', this.keydownHandler)
+        this.keydownHandler = null
+      }
+      if (this.docKeydownHandler) {
+        document.removeEventListener('keydown', this.docKeydownHandler)
+        this.docKeydownHandler = null
+      }
+    },
+    getFocusableElements() {
+      const container = this.$refs.dom_content
+      if (!container) return []
+      return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(el => {
+        if (el.hidden) return false
+        if (el.closest('[hidden], [aria-hidden="true"]')) return false
+        const style = window.getComputedStyle(el)
+        if (style.display === 'none' || style.visibility === 'hidden') return false
+        let parent = el.parentElement
+        while (parent && parent !== container) {
+          if (parent.style.display === 'none' || window.getComputedStyle(parent).display === 'none') return false
+          parent = parent.parentElement
+        }
+        return true
+      })
+    },
+    focusInitialElement() {
+      if (!this.show || !this.showContent) return
+      const container = this.$refs.dom_content
+      if (!container) return
+      if (container.contains(document.activeElement)) return
+      const focusables = this.getFocusableElements()
+      const autoFocusEl = focusables.find(el => el.hasAttribute('autofocus'))
+      const target = autoFocusEl || focusables[0] || this.$refs.dom_closeBtn || container
+      target.focus({ preventScroll: true })
+    },
+    restoreFocus() {
+      const target = this.prevFocusEl
+      this.prevFocusEl = null
+      if (!target?.isConnected) return
+      const topModal = openModalStack[openModalStack.length - 1]
+      if (topModal?.$refs.dom_content && !topModal.$refs.dom_content.contains(target)) return
+      target.focus({ preventScroll: true })
+    },
+    handleKeydown(event) {
+      if (!this.show || openModalStack[openModalStack.length - 1] !== this) return
+
+      if (event.key === 'Escape') {
+        if (event.repeat || event.defaultPrevented || event.lx_handled || window.lx?.isEditingHotKey) return
+        const target = event.target
+        const active = document.activeElement
+        if (isEditableElement(target) || isEditableElement(active)) {
+          // Let useEventListener clear/blur <input>; for <textarea>/contenteditable,
+          // mark lx_handled so fullscreen is not exited while editing inside a modal.
+          const isInput = target?.tagName === 'INPUT' || active?.tagName === 'INPUT'
+          if (!isInput) event.lx_handled = true
+          return
+        }
+        if (document.querySelector('[role="menu"][aria-hidden="false"], .pcr-app.visible')) {
+          event.lx_handled = true
+          return
+        }
+        if (this.bgClose || this.closeBtn) {
+          event.lx_handled = true
+          event.preventDefault()
+          event.stopPropagation()
+          this.close()
+        }
+        return
+      }
+
+      if (event.key === 'Tab') {
+        const container = this.$refs.dom_content
+        if (!container) return
+        if (document.activeElement?.closest?.('[role="menu"][aria-hidden="false"]')) return
+        const focusables = this.getFocusableElements()
+        if (!focusables.length) {
+          event.preventDefault()
+          container.focus({ preventScroll: true })
+          return
+        }
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        const active = document.activeElement
+        if (!container.contains(active)) {
+          event.preventDefault()
+          ;(event.shiftKey ? last : first).focus({ preventScroll: true })
+        } else if (event.shiftKey) {
+          if (active === first || active === container) {
+            event.preventDefault()
+            last.focus({ preventScroll: true })
+          }
+        } else if (active === last) {
+          event.preventDefault()
+          first.focus({ preventScroll: true })
+        }
       }
     },
     removeClass() {
@@ -226,6 +400,9 @@ export default {
         // this.outClass = 'animated ' + animOut
         this.inClass = 'animated ' + animIn[getRandom(0, animIn.length)]
         this.outClass = 'animated ' + animOut[getRandom(0, animOut.length)]
+      } else {
+        this.inClass = ''
+        this.outClass = ''
       }
     },
     close() {
@@ -242,6 +419,62 @@ export default {
 
 <style lang="less" module>
 @import '@renderer/assets/styles/layout.less';
+
+@keyframes modalBackdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalBackdropFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modalFadeScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes modalFadeScaleOut {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+}
+
+.backdropIn {
+  animation: modalBackdropFadeIn 0.2s ease both;
+}
+
+.backdropOut {
+  animation: modalBackdropFadeOut 0.18s ease both;
+}
+
+.modalIn {
+  animation: modalFadeScaleIn 0.2s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.modalOut {
+  animation: modalFadeScaleOut 0.18s cubic-bezier(0.2, 0, 0, 1) both;
+}
 
 .container {
   position: absolute;
@@ -282,6 +515,9 @@ export default {
   flex-flow: column nowrap;
   z-index: 100;
   background-color: var(--color-content-background);
+  &:focus {
+    outline: none;
+  }
 }
 
 .header {
@@ -323,6 +559,10 @@ export default {
     }
     &:active {
       background-color: var(--ui-surface-active);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
     }
   }
 }

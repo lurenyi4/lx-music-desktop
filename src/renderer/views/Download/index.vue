@@ -8,12 +8,12 @@
         <table>
           <thead>
             <tr>
-              <th class="num" style="width: 5%;">#</th>
+              <th class="num" :class="$style.colNum">#</th>
               <th class="nobreak">{{ $t('music_name') }}</th>
-              <th class="nobreak" style="width: 20%;">{{ $t('download__progress') }}</th>
-              <th class="nobreak" style="width: 22%;">{{ $t('download__status') }}</th>
-              <th class="nobreak" style="width: 10%;">{{ $t('download__quality') }}</th>
-              <th class="nobreak" style="width: 13%;">{{ $t('action') }}</th>
+              <th class="nobreak" :class="$style.colProgress">{{ $t('download__progress') }}</th>
+              <th class="nobreak" :class="$style.colStatus">{{ $t('download__status') }}</th>
+              <th class="nobreak" :class="$style.colQuality">{{ $t('download__quality') }}</th>
+              <th class="nobreak" :class="$style.colAction">{{ $t('action') }}</th>
             </tr>
           </thead>
         </table>
@@ -28,7 +28,7 @@
             :class="[{[$style.active]: playTaskId == item.id }, { selected: rightClickSelectedIndex == index }, { active: selectedList.includes(item) }]"
             @click="handleListItemClick($event, index)" @contextmenu="handleListItemRightClick($event, index)"
           >
-            <div class="list-item-cell no-select" :class="$style.num" style="flex: 0 0 5%;">
+            <div class="list-item-cell no-select" :class="[$style.num, $style.colNum]">
               <transition name="play-active">
                 <div v-if="playTaskId == item.id" :class="$style.playIcon">
                   <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="50%" viewBox="0 0 512 512" space="preserve">
@@ -41,10 +41,26 @@
             <div class="list-item-cell auto name">
               <span class="select name" :aria-label="getName(item)">{{ getName(item) }}</span>
             </div>
-            <div class="list-item-cell" style="flex: 0 0 20%;">{{ item.progress }}%<span v-if="item.status == downloadStatus.RUN && item.speed"> - {{ item.speed }}/s</span></div>
-            <div class="list-item-cell" style="flex: 0 0 22%;" :aria-label="item.statusText">{{ item.statusText }}</div>
-            <div class="list-item-cell" style="flex: 0 0 10%;">{{ getTypeName(item.metadata.quality) }}</div>
-            <div class="list-item-cell" style="flex: 0 0 13%; padding-left: 0; padding-right: 0;">
+            <div class="list-item-cell" :class="[$style.colProgress, $style.progressCell]">
+              <div :class="$style.progressText">
+                {{ item.progress }}%<span v-if="item.status == downloadStatus.RUN && item.speed"> - {{ item.speed }}/s</span>
+              </div>
+              <div
+                :class="$style.progressTrack"
+                role="progressbar"
+                :aria-valuenow="clampProgress(item.progress)"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <div
+                  :class="[$style.progressFill, { [$style.progressError]: item.status == downloadStatus.ERROR, [$style.progressPaused]: item.status == downloadStatus.PAUSE }]"
+                  :style="{ width: `${clampProgress(item.progress)}%` }"
+                />
+              </div>
+            </div>
+            <div class="list-item-cell" :class="$style.colStatus" :aria-label="item.statusText">{{ item.statusText }}</div>
+            <div class="list-item-cell" :class="$style.colQuality">{{ getTypeName(item.metadata.quality) }}</div>
+            <div class="list-item-cell" :class="$style.colAction">
               <material-list-buttons
                 :index="index" :download-btn="false" :file-btn="item.status != downloadStatus.ERROR" remove-btn="remove-btn"
                 :start-btn="!item.isComplate && item.status != downloadStatus.WAITING && (item.status != downloadStatus.RUN)"
@@ -209,6 +225,11 @@ export default {
     const getTypeName = (quality) => {
       return quality == 'flac24bit' ? 'FLAC Hires' : quality?.toUpperCase()
     }
+    const clampProgress = (value) => {
+      const n = Number(value)
+      if (!Number.isFinite(n)) return 0
+      return Math.max(0, Math.min(100, n))
+    }
     return {
       listRef,
       list,
@@ -238,6 +259,7 @@ export default {
 
       getName,
       getTypeName,
+      clampProgress,
     }
   },
 }
@@ -281,11 +303,94 @@ export default {
 }
 
 .content {
+  --col-num: 5%;
+  --col-progress: 20%;
+  --col-status: 22%;
+  --col-quality: 10%;
+  --col-action: 13%;
   min-height: 0;
   font-size: 14px;
   display: flex;
   flex-flow: column nowrap;
   flex: auto;
+
+  :global(.list-item) {
+    :global(.list-item-cell) {
+      &.colNum {
+        flex: 0 0 var(--col-num);
+      }
+      &.colProgress {
+        flex: 0 0 var(--col-progress);
+      }
+      &.colStatus {
+        flex: 0 0 var(--col-status);
+      }
+      &.colQuality {
+        flex: 0 0 var(--col-quality);
+      }
+      &.colAction {
+        flex: 0 0 var(--col-action);
+        padding-left: 0;
+        padding-right: 0;
+      }
+    }
+  }
+}
+
+.thead {
+  .colNum {
+    width: var(--col-num);
+  }
+  .colProgress {
+    width: var(--col-progress);
+  }
+  .colStatus {
+    width: var(--col-status);
+  }
+  .colQuality {
+    width: var(--col-quality);
+  }
+  .colAction {
+    width: var(--col-action);
+  }
+}
+
+.progressCell {
+  display: flex;
+  flex-flow: column nowrap;
+  justify-content: center;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.progressText {
+  font-size: 11.5px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  .mixin-ellipsis-1();
+}
+
+.progressTrack {
+  width: 100%;
+  height: 4px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background-color: var(--ui-border-subtle);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--color-primary);
+  transition: width 0.2s ease;
+}
+
+.progressError {
+  background-color: var(--color-badge-secondary);
+}
+
+.progressPaused {
+  opacity: 0.55;
 }
 
 .noItem {

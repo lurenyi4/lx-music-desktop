@@ -100,7 +100,7 @@ export default {
 :global(.tips-fade-enter-active), :global(.tips-fade-leave-active) {
   transition: opacity .2s;
 }
-:global(.tips-fade-enter), :global(.tips-fade-leave-to) {
+:global(.tips-fade-enter-from), :global(.tips-fade-enter), :global(.tips-fade-leave-to) {
   opacity: 0;
 }
 

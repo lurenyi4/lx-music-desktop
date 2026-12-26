@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const ts = require('typescript')
-const { startRadioProvider } = require('./radioProvider.cjs')
+const { startRadioProvider, initScript } = require('./radioProvider.cjs')
 
 it('real KW SDK parses deterministic HTTP provider data, loses candidates offline and recovers', async() => {
   const provider = await startRadioProvider()
@@ -30,6 +30,37 @@ it('real KW SDK parses deterministic HTTP provider data, loses candidates offlin
     provider.setOffline(false)
     assert.equal((await sdk.search('电台测试歌手', 1, 10)).list.length, 40)
   } finally {
+    await provider.close()
+  }
+})
+
+it('radioProvider transport intercepts music.youtube.com and interface3.music.163.com offline', async() => {
+  const http = require('node:http')
+  const https = require('node:https')
+  const provider = await startRadioProvider()
+  const fakeWindow = {}
+  try {
+    vm.runInNewContext(initScript(provider.baseURL), { window: fakeWindow, require, URL })
+    provider.setOffline(true)
+    for (const [hostname, reqPath] of [
+      ['music.youtube.com', '/youtubei/v1/search?prettyPrint=false'],
+      ['interface3.music.163.com', '/eapi/song/lyric/v1'],
+    ]) {
+      const statusCode = await new Promise((resolve, reject) => {
+        const req = https.request({ protocol: 'https:', hostname, path: reqPath, method: 'POST' }, res => {
+          res.resume()
+          res.on('end', () => resolve(res.statusCode))
+        })
+        req.on('error', reject)
+        req.end('{}')
+      })
+      assert.equal(statusCode, 503, `${hostname} must be rejected with 503 by the offline radio fixture`)
+    }
+    assert.ok(provider.requests.some(request => request.offline && request.target === 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false'))
+    assert.ok(provider.requests.some(request => request.offline && request.target === 'https://interface3.music.163.com/eapi/song/lyric/v1'))
+  } finally {
+    fakeWindow.__restoreRadioProvider?.()
+    assert.equal(typeof http.request, 'function')
     await provider.close()
   }
 })

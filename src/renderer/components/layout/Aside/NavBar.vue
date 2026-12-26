@@ -1,16 +1,15 @@
 <template>
-  <div ref="dom_menu" :class="[$style.menu, { [$style.collapsed]: collapsed }]" class="scroll">
-    <ul :class="$style.list" role="toolbar">
-      <li v-for="item in menus" :key="item.to" :class="$style.navItem" role="presentation">
+  <nav ref="dom_menu" :class="[$style.menu, { [$style.collapsed]: collapsed }]" class="scroll" :aria-label="navLabel" ignore-tip>
+    <ul :class="$style.list">
+      <li v-for="item in menus" :key="item.to" :class="$style.navItem">
         <router-link
           :class="[$style.link, { [$style.active]: $route.meta.name == item.name }]"
-          role="tab"
-          :aria-selected="$route.meta.name == item.name"
+          :aria-current="$route.meta.name == item.name ? 'page' : null"
           :to="item.to"
           :aria-label="item.tips"
           :ignore-tip="!collapsed ? '' : null"
         >
-          <span :class="$style.iconWrap">
+          <span :class="$style.iconWrap" aria-hidden="true">
             <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" :viewBox="item.iconSize" width="18" height="18" space="preserve">
               <use :xlink:href="item.icon" />
             </svg>
@@ -20,7 +19,7 @@
         </router-link>
       </li>
     </ul>
-  </div>
+  </nav>
 </template>
 
 <script lang="ts">
@@ -42,6 +41,14 @@ export default {
     const t = useI18n()
     const dom_menu = ref<HTMLElement>()
     const isRadioLive = computed(() => sessionView.value.active || (appSetting['recommend.radio'] && !playInfo.isSelectionQueue))
+    const navLabel = computed(() => {
+      switch (appSetting['common.langId']) {
+        case 'zh-cn': return '主菜单'
+        case 'zh-tw': return '主選單'
+        case 'ko-kr': return '기본'
+        default: return 'Primary'
+      }
+    })
 
     const menus = computed(() => {
       return [
@@ -114,6 +121,7 @@ export default {
       appSetting,
       menus,
       dom_menu,
+      navLabel,
     }
   },
 }

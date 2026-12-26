@@ -3,14 +3,14 @@
     <div :class="$style.progress">
       <common-progress-bar v-if="!isShowPlayerDetail" :class-name="$style.progressBar" :progress="progress" :handle-transition-end="handleTransitionEnd" :is-active-transition="isActiveTransition" />
     </div>
-    <div :class="$style.picContent" :aria-label="$t('player__pic_tip')" @contextmenu="handleToMusicLocation" @click="showPlayerDetail">
-      <img v-if="musicInfo.pic" :src="musicInfo.pic" decoding="async" @error="imgError">
-      <div v-else :class="$style.emptyPic">L<span>X</span></div>
-    </div>
+    <button type="button" :class="$style.picContent" :aria-label="$t('player__pic_tip')" @contextmenu="handleToMusicLocation" @click="showPlayerDetail">
+      <img v-if="musicInfo.pic" :src="musicInfo.pic" alt="" decoding="async" @error="imgError">
+      <span v-else :class="$style.emptyPic" aria-hidden="true">L<span>X</span></span>
+    </button>
     <div :class="$style.infoContent">
-      <div :class="$style.title" :aria-label="title + $t('copy_tip')" @click="handleCopy(title)">
+      <button type="button" :class="$style.title" :aria-label="title + $t('copy_tip')" @click="handleCopy(title)">
         {{ title }}
-      </div>
+      </button>
       <div :class="$style.status">{{ playMusicInfo.versionNotice || statusText }}</div>
     </div>
     <div :class="$style.timeContent">
@@ -22,24 +22,24 @@
     <PlaybackQueue />
     <control-btns />
     <div :class="$style.playBtnContent">
-      <div :class="$style.playBtn" :aria-label="$t('player__prev')" @click="playPrev()">
-        <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 1024 1024" space="preserve">
+      <button type="button" :class="$style.playBtn" :aria-label="$t('player__prev')" @click="playPrev()">
+        <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 1024 1024" space="preserve" aria-hidden="true">
           <use xlink:href="#icon-prevMusic" />
         </svg>
-      </div>
-      <div :class="[$style.playBtn, $style.playPrimary]" :aria-label="isPlay ? $t('player__pause') : $t('player__play')" @click="togglePlay">
-        <svg v-if="isPlay" version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 1024 1024" space="preserve">
+      </button>
+      <button type="button" :class="[$style.playBtn, $style.playPrimary]" :aria-label="isPlay ? $t('player__pause') : $t('player__play')" @click="togglePlay">
+        <svg v-if="isPlay" version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 1024 1024" space="preserve" aria-hidden="true">
           <use xlink:href="#icon-pause" />
         </svg>
-        <svg v-else version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 1024 1024" space="preserve">
+        <svg v-else version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 1024 1024" space="preserve" aria-hidden="true">
           <use xlink:href="#icon-play" />
         </svg>
-      </div>
-      <div :class="$style.playBtn" :aria-label="$t('player__next')" @click="playNext()">
-        <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 1024 1024" space="preserve">
+      </button>
+      <button type="button" :class="$style.playBtn" :aria-label="$t('player__next')" @click="playNext()">
+        <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 1024 1024" space="preserve" aria-hidden="true">
           <use xlink:href="#icon-nextMusic" />
         </svg>
-      </div>
+      </button>
     </div>
   </div>
 </template>
@@ -92,6 +92,7 @@ export default {
       setShowPlayerDetail(true)
     }
     const handleCopy = (text) => {
+      if (!text) return
       clipboardWriteText(text)
     }
 
@@ -191,6 +192,11 @@ export default {
   height: 48px;
   width: 48px;
   flex: none;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  border-radius: var(--ui-radius-sm);
   opacity: 1;
   transition: transform @transition-fast, opacity @transition-fast;
   display: flex;
@@ -201,6 +207,11 @@ export default {
   &:hover {
     transform: scale(1.03);
     opacity: .92;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
   }
 
   img {
@@ -244,7 +255,15 @@ export default {
 }
 
 .title {
+  display: block;
+  min-width: 0;
   max-width: 100%;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  border-radius: 3px;
+  text-align: left;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.35;
@@ -253,6 +272,10 @@ export default {
   .mixin-ellipsis-1();
   &:hover {
     color: var(--color-primary);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
   }
 }
 .status {
@@ -286,6 +309,9 @@ export default {
   width: 32px;
   height: 32px;
   padding: 7px;
+  margin: 0;
+  border: none;
+  background-color: transparent;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -304,6 +330,11 @@ export default {
   }
   &:active {
     transform: scale(0.94);
+  }
+  &:focus-visible {
+    opacity: 1;
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
   }
 }
 
