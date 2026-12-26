@@ -1,8 +1,8 @@
 <template lang="pug">
-transition(enter-active-class="animated slideInRight" leave-active-class="animated slideOutDown" @after-enter="handleAfterEnter" @after-leave="handleAfterLeave")
+transition(enter-active-class="animated slideInUp" leave-active-class="animated slideOutDown" @after-enter="handleAfterEnter" @after-leave="handleAfterLeave")
   div(v-if="isShowPlayerDetail" :class="[$style.container, { fullscreen: isFullscreen }]" @contextmenu="handleContextMenu")
     div(:class="$style.bg")
-    div(v-if="musicInfo.pic" :class="$style.ambient" :style="{ backgroundImage: `url(${JSON.stringify(musicInfo.pic)})` }")
+    div(v-if="musicInfo.pic" :class="$style.ambient" aria-hidden="true" :style="{ backgroundImage: `url(${JSON.stringify(musicInfo.pic)})` }")
     //- div(:class="$style.bg" :style="bgStyle")
     //- div(:class="$style.bg2")
     ControlBtnsLeftHeader(v-if="appSetting['common.controlBtnPosition'] == 'left'")
@@ -11,7 +11,7 @@ transition(enter-active-class="animated slideInRight" leave-active-class="animat
       div.left(:class="$style.left")
         //- div(:class="$style.info")
         div(:class="$style.info")
-          img(v-if="musicInfo.pic" :class="$style.img" :src="musicInfo.pic" @error="handlePlayerPicError")
+          img(v-if="musicInfo.pic" :class="$style.img" :src="musicInfo.pic" alt="" @error="handlePlayerPicError")
           div.description(:class="['scroll', $style.description]")
             p {{ $t('player__music_name') }}{{ musicInfo.name }}
             p
@@ -204,11 +204,26 @@ export default {
   inset: -40px;
   background-position: center;
   background-size: cover;
-  filter: blur(72px) saturate(1.35);
-  transform: scale(1.15);
+  filter: blur(48px) saturate(1.3);
+  transform: translate3d(0, 0, 0) scale(1.15);
+  backface-visibility: hidden;
+  will-change: transform;
+  contain: layout paint;
   opacity: .22;
   pointer-events: none;
   z-index: -1;
+}
+
+:global(.disableAnimation) .ambient {
+  will-change: auto;
+  filter: blur(32px) saturate(1.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient {
+    will-change: auto;
+    filter: blur(32px) saturate(1.15);
+  }
 }
 
 .main {

@@ -3,12 +3,26 @@
     <div :class="[$style.progressBar, $style.progressBar2, {[$style.barTransition]: isActiveTransition}]" :style="{ transform: `scaleX(${progress || 0})` }" @transitionend="handleTransitionEnd" />
     <div v-show="dragging" :class="[$style.progressBar, $style.progressBar3]" :style="{ transform: `scaleX(${dragProgress || 0})` }" />
   </div>
-  <div ref="dom_progress" :class="$style.progressMask" @mousedown="handleMsDown" />
+  <div
+    ref="dom_progress"
+    :class="$style.progressMask"
+    role="slider"
+    tabindex="0"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    :aria-valuenow="progressPercent"
+    :aria-valuetext="ariaValueText"
+    :aria-label="ariaLabel || defaultAriaLabel"
+    ignore-tip
+    @mousedown="handleMsDown"
+    @keydown="handleKeydown"
+  />
 </template>
 
 <script>
-import { ref, onBeforeUnmount } from '@common/utils/vueTools'
+import { computed, ref, onBeforeUnmount } from '@common/utils/vueTools'
 import { playProgress } from '@renderer/store/player/playProgress'
+import { useI18n } from '@renderer/plugins/i18n'
 
 export default {
   props: {
@@ -28,8 +42,13 @@ export default {
       type: Function,
       required: true,
     },
+    ariaLabel: {
+      type: String,
+      default: '',
+    },
   },
   setup(props) {
+    const t = useI18n()
     const msEvent = {
       isMsDown: false,
       msDownX: 0,
@@ -38,6 +57,13 @@ export default {
     const dom_progress = ref(null)
     const dragging = ref(false)
     const dragProgress = ref(0)
+
+    const defaultAriaLabel = computed(() => t('download__progress'))
+    const progressPercent = computed(() => {
+      const clamped = Math.max(0, Math.min(1, props.progress || 0))
+      return Math.round(clamped * 100)
+    })
+    const ariaValueText = computed(() => `${playProgress.nowPlayTimeStr} / ${playProgress.maxPlayTimeStr}`)
 
     const handleMsDown = event => {
       msEvent.isMsDown = true
@@ -64,6 +90,44 @@ export default {
       dragProgress.value = progress
     }
 
+    const handleKeydown = event => {
+      const maxTime = playProgress.maxPlayTime
+      if (!maxTime || maxTime <= 0) return
+
+      const currentTime = Math.max(0, Math.min(maxTime, (props.progress || 0) * maxTime))
+      const stepSeconds = 5
+      const pageStepSeconds = Math.max(15, maxTime * 0.1)
+      let nextTime
+
+      switch (event.key) {
+        case 'ArrowLeft':
+        case 'ArrowDown':
+          nextTime = Math.max(0, currentTime - stepSeconds)
+          break
+        case 'ArrowRight':
+        case 'ArrowUp':
+          nextTime = Math.min(maxTime, currentTime + stepSeconds)
+          break
+        case 'PageDown':
+          nextTime = Math.max(0, currentTime - pageStepSeconds)
+          break
+        case 'PageUp':
+          nextTime = Math.min(maxTime, currentTime + pageStepSeconds)
+          break
+        case 'Home':
+          nextTime = 0
+          break
+        case 'End':
+          nextTime = maxTime
+          break
+        default:
+          return
+      }
+
+      event.preventDefault()
+      setProgress(nextTime)
+    }
+
     document.addEventListener('mousemove', handleMsMove)
     document.addEventListener('mouseup', handleMsUp)
     onBeforeUnmount(() => {
@@ -84,7 +148,11 @@ export default {
       // handleSetProgress,
       dragging,
       dragProgress,
+      defaultAriaLabel,
+      progressPercent,
+      ariaValueText,
       handleMsDown,
+      handleKeydown,
     }
   },
 }
@@ -111,6 +179,13 @@ export default {
   width: 100%;
   height: 100%;
   cursor: pointer;
+  border-radius: 4px;
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
 }
 .progressBar {
   position: absolute;

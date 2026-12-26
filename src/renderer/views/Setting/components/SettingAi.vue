@@ -5,10 +5,10 @@ dd
   div
     .p.small
       | {{ $t('setting__recommend_tip') }}
-    .p
-      label(for="setting_recommend_engine") {{ $t('setting__recommend_engine') }}
-      select#setting_recommend_engine.gap-left(:class="$style.nativeSelect" :value="recommendEngine" :aria-label="$t('setting__recommend_engine')" @change="setRecommendEngine($event.target.value)")
-        option(v-for="item in engineList" :key="item.id" :value="item.id") {{ item.name }}
+    .p(:class="$style.fieldRow")
+      span#setting_recommend_engine_label(:class="$style.fieldLabel") {{ $t('setting__recommend_engine') }}
+      span.select(:class="$style.engineSelect")
+        base-selection#setting_recommend_engine(:model-value="recommendEngine" :list="engineList" item-key="id" item-name="name" aria-labelledby="setting_recommend_engine_label" @update:model-value="setRecommendEngine")
     template(v-if="isPlatformEngine")
       .p(:class="$style.subLabel") {{ $t('setting__recommend_providers') }}
       .p(:class="$style.providerGroup")
@@ -18,6 +18,7 @@ dd
       .p(:class="$style.providerGroup")
         base-checkbox(id="setting_recommend_provider_ytm" :model-value="appSetting['recommend.ytm.enable']" :label="$t('setting__recommend_provider_ytm')" @update:model-value="updateSetting({ 'recommend.ytm.enable': $event })")
     div(:class="$style.ytmBox")
+      .p(:class="$style.ytmBoxTitle") {{ $t('setting__ytm_proxy_heading') }}
       .p
         base-checkbox(id="setting_recommend_ytm_proxy_enable" :model-value="appSetting['recommend.ytm.proxy.enable']" :label="$t('setting__recommend_ytm_proxy_enable')" @update:model-value="updateSetting({ 'recommend.ytm.proxy.enable': $event })")
       .p(v-if="appSetting['recommend.ytm.proxy.enable']" :class="$style.proxyRow")
@@ -42,27 +43,28 @@ dd
   div
     .p
       base-checkbox(id="setting_ai_enable" :model-value="appSetting['ai.enable']" :label="$t('setting__ai_enable')" @update:model-value="updateSetting({ 'ai.enable': $event })")
-    .p
-      | {{ $t('setting__ai_provider') }}
-      span.select
-        base-selection(:model-value="appSetting['ai.provider']" :list="providerList" item-key="id" item-name="name" @update:model-value="updateSetting({ 'ai.provider': $event })")
-    .p
-      | {{ $t('setting__ai_base_url') }}
-      base-input.gap-left(:model-value="aiBaseUrl" :placeholder="$t('setting__ai_base_url_tip')" @update:model-value="setBaseUrl")
-    .p
-      | {{ $t('setting__ai_api_key') }}
-      base-input.gap-left(:model-value="aiApiKey" type="password" :placeholder="$t('setting__ai_api_key_tip')" @update:model-value="setApiKey")
-    .p
-      | {{ $t('setting__ai_model') }}
-      base-input.gap-left(:model-value="aiModel" :placeholder="$t('setting__ai_model_tip')" @update:model-value="setModel")
-    .p
-      | {{ $t('setting__ai_concurrency') }}
-      span.select
-        base-selection#setting_ai_concurrency(:model-value="concurrency" :list="concurrencyList" item-key="id" item-name="name" @update:model-value="setConcurrency")
-    .p.small {{ $t('setting__ai_concurrency_tip') }}
-    .p
-      base-btn.btn(min :disabled="aiTestState === 'testing'" @click="handleTestConnect") {{ $t('setting__ai_test_btn') }}
-      span.gap-left(:class="{ [$style.testing]: aiTestState === 'testing', [$style.ok]: aiTestState === 'ok', [$style.fail]: aiTestState === 'fail' || aiTestState === 'needConfig' }") {{ aiTestText }}
+    div(:class="[$style.aiConfigFields, { [$style.aiConfigDimmed]: !appSetting['ai.enable'] }]")
+      .p(:class="$style.fieldRow")
+        span#setting_ai_provider_label(:class="$style.fieldLabel") {{ $t('setting__ai_provider') }}
+        span.select
+          base-selection#setting_ai_provider(:model-value="appSetting['ai.provider']" :list="providerList" item-key="id" item-name="name" aria-labelledby="setting_ai_provider_label" @update:model-value="updateSetting({ 'ai.provider': $event })")
+      .p(:class="$style.fieldRow")
+        label(:class="$style.fieldLabel" for="setting_ai_base_url") {{ $t('setting__ai_base_url') }}
+        base-input#setting_ai_base_url(:model-value="aiBaseUrl" :placeholder="$t('setting__ai_base_url_tip')" @update:model-value="setBaseUrl")
+      .p(:class="$style.fieldRow")
+        label(:class="$style.fieldLabel" for="setting_ai_api_key") {{ $t('setting__ai_api_key') }}
+        base-input#setting_ai_api_key(:model-value="aiApiKey" type="password" :placeholder="$t('setting__ai_api_key_tip')" @update:model-value="setApiKey")
+      .p(:class="$style.fieldRow")
+        label(:class="$style.fieldLabel" for="setting_ai_model") {{ $t('setting__ai_model') }}
+        base-input#setting_ai_model(:model-value="aiModel" :placeholder="$t('setting__ai_model_tip')" @update:model-value="setModel")
+      .p(:class="$style.fieldRow")
+        span#setting_ai_concurrency_label(:class="$style.fieldLabel") {{ $t('setting__ai_concurrency') }}
+        span.select(:class="$style.concurrencySelect")
+          base-selection#setting_ai_concurrency(:model-value="concurrency" :list="concurrencyList" item-key="id" item-name="name" aria-labelledby="setting_ai_concurrency_label" @update:model-value="setConcurrency")
+      .p.small {{ $t('setting__ai_concurrency_tip') }}
+      .p
+        base-btn.btn(min :disabled="aiTestState === 'testing'" @click="handleTestConnect") {{ $t('setting__ai_test_btn') }}
+        span.gap-left(:class="{ [$style.testing]: aiTestState === 'testing', [$style.ok]: aiTestState === 'ok', [$style.fail]: aiTestState === 'fail' || aiTestState === 'needConfig' }") {{ aiTestText }}
     .p.small
       | {{ $t('setting__ai_tip') }}
 </template>
@@ -364,29 +366,21 @@ export default {
   display: inline-block;
   width: 160px;
 }
-.nativeSelect {
-  min-width: 180px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: var(--ui-radius-sm, 6px);
-  border: 1px solid var(--ui-border-subtle);
-  background-color: var(--ui-surface-elevated);
+.fieldRow {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 8px;
+}
+.fieldLabel {
+  flex: none;
   color: var(--color-font);
-  font-size: 13px;
-  cursor: pointer;
-  outline: none;
-  transition: border-color @transition-fast, background-color @transition-fast;
-  &:hover {
-    border-color: var(--ui-border-strong);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-  }
-  option {
-    background-color: var(--color-content-background);
-    color: var(--color-font);
-  }
+}
+.engineSelect {
+  --selection-width: 280px;
+}
+.concurrencySelect {
+  --selection-width: 120px;
 }
 .subLabel {
   margin-top: 10px;
@@ -403,6 +397,12 @@ export default {
   background-color: var(--ui-surface-card);
   border: 1px solid var(--ui-border-subtle);
 }
+.ytmBoxTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-font);
+  margin-bottom: 4px;
+}
 .proxyRow {
   display: flex;
   flex-flow: row wrap;
@@ -414,6 +414,16 @@ export default {
 }
 .portInput {
   width: 88px;
+}
+.aiConfigFields {
+  transition: opacity @transition-fast;
+}
+.aiConfigDimmed {
+  opacity: 0.55;
+  &:hover,
+  &:focus-within {
+    opacity: 0.92;
+  }
 }
 .testing {
   color: var(--color-font-label);

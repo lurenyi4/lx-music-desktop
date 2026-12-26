@@ -933,5 +933,10 @@
   "setting__recommend_ytm_test_region_blocked": "目前網路地區不可用，請配置代理後重試",
   "setting__recommend_ytm_test_fail_prefix": "連線失敗：",
   "sidebar__collapse": "收合側邊欄",
-  "sidebar__expand": "展開側邊欄"
+  "sidebar__expand": "展開側邊欄",
+  "history_remove_item": "移除「{name}」",
+  "setting__toc_search_placeholder": "搜尋設定…",
+  "setting__toc_search_clear": "清空搜尋",
+  "setting__toc_search_empty": "無符合的設定項",
+  "setting__ytm_proxy_heading": "YouTube Music 網路與代理（同時用於搜尋、歌單、播放與推薦）"
 }
