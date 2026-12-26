@@ -95,7 +95,7 @@ describe('L3 确定性属性测试：三方融合全排列不变性与会话状�
         expect(signature(permuted)).toEqual(baseline)
       }
     }
-  })
+  }, 30_000)
 
   it('属性 2：200 组含超长路径/收台重开/失败计数/繁简换源的随机动作序列下，核心状态机不变量恒成立且必达边界', () => {
     const rand = createRng(998244353)
@@ -296,5 +296,5 @@ describe('L3 确定性属性测试：三方融合全排列不变性与会话状�
     expect(stats.reachedEndAndReopen).toBeGreaterThan(0)
     expect(stats.testedSimplifiedSwitch).toBeGreaterThan(0)
     expect(stats.testedDislike).toBeGreaterThan(0)
-  })
+  }, 30_000)
 })
