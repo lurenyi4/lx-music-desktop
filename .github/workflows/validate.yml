@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-26-intel]
+        os: [windows-latest, ubuntu-latest, macos-15-intel]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -100,8 +100,8 @@ jobs:
         include:
           - { os: windows-latest, target: win, arch: x64, type: setup }
           - { os: windows-latest, target: win, arch: arm64, type: setup }
-          - { os: macos-26-intel, target: mac, arch: x64, type: dmg }
-          - { os: macos-26-intel, target: mac, arch: arm64, type: dmg }
+          - { os: macos-15-intel, target: mac, arch: x64, type: dmg }
+          - { os: macos-15-intel, target: mac, arch: arm64, type: dmg }
           - { os: ubuntu-latest, target: linux, arch: x64, type: deb }
           - { os: ubuntu-latest, target: linux, arch: arm64, type: deb, cc: aarch64-linux-gnu-gcc, cxx: aarch64-linux-gnu-g++ }
           - { os: ubuntu-latest, target: linux, arch: armv7l, type: deb, cc: arm-linux-gnueabihf-gcc, cxx: arm-linux-gnueabihf-g++ }

@@ -80,7 +80,7 @@ describe('CI release gate', () => {
   })
   it('requires all native tests and package jobs before accepting success', () => {
     const workflow = read('validate.yml')
-    assert.deepEqual(workflow.jobs.test.strategy.matrix.os.sort(), ['macos-26-intel', 'ubuntu-latest', 'windows-latest'])
+    assert.deepEqual(workflow.jobs.test.strategy.matrix.os.sort(), ['macos-15-intel', 'ubuntu-latest', 'windows-latest'])
     const commands = workflow.jobs.test.steps.map(step => step.run ?? '').join('\n')
     for (const command of ['npm run test:ci', 'npm run lint', 'npm run typecheck', 'npm test', 'npm run build', 'npm run test:e2e:platform', 'npm run test:e2e:radio', 'npm run test:e2e:sync', 'npm run test:e2e:user-api']) assert.ok(commands.includes(command), command)
     const diagnostics = workflow.jobs.test.steps.find(step => step.name === 'Upload Electron failure diagnostics')
