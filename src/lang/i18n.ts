@@ -61,9 +61,11 @@ const createI18n = (): I18n => {
     messages,
     message: messages[locale.value],
     setLanguage(_locale: Langs) {
-      this.locale = _locale
-      this.message = messages[_locale]
-      locale.value = _locale
+      const normalized = (typeof _locale === 'string' ? _locale.trim().toLowerCase().replace(/_/g, '-') : '') as Langs
+      const safeLocale = Object.prototype.hasOwnProperty.call(messages, normalized) ? normalized : this.fallbackLocale
+      this.locale = safeLocale
+      this.message = messages[safeLocale]
+      locale.value = safeLocale
     },
     fillMessage(message: string, vals: TranslateValues): string {
       for (const [key, val] of Object.entries(vals)) {
@@ -72,7 +74,7 @@ const createI18n = (): I18n => {
       return message
     },
     getMessage(key: keyof Message, val?: TranslateValues): string {
-      let targetMessage = this.message[key] ?? this.messages[this.fallbackLocale][key] ?? key
+      let targetMessage = this.message?.[key] ?? this.messages[this.fallbackLocale][key] ?? key
       return val ? this.fillMessage(targetMessage, val) : targetMessage
     },
     t(key: keyof Message, val?: TranslateValues): string {

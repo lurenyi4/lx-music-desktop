@@ -84,15 +84,6 @@ async function searchAndPlay(window, keyword, offset = 0) {
   return bar.title
 }
 
-/** 双击当前搜索结果中的第 offset 行（不切搜索词；断网场景下音乐无法加载也会派发切歌事件）。 */
-async function playSearchRow(window, offset) {
-  const row = window.locator('.list-item').nth(offset)
-  await row.waitFor({ state: 'visible', timeout: 15000 })
-  await row.dblclick({ position: { x: 250, y: 10 } })
-  await window.waitForTimeout(1200)
-  return true
-}
-
 ;(async() => {
   fs.mkdirSync(ART_DIR, { recursive: true })
   let profileDir = null
@@ -219,16 +210,21 @@ async function playSearchRow(window, offset) {
       await window.locator('.list-item').nth(4).waitFor({ state: 'visible', timeout: 30000 })
       const playSearchRowByTitle = async(title) => {
         const row = window.locator('.list-item', { has: window.locator(`.name[aria-label="${title}"]`) }).first()
+        const scrollSearchList = delta => window.evaluate(d => {
+          const list = document.querySelector('#view .list')
+          const scroller = list?.closest('.scroll') ?? document.querySelector('#view .scroll')
+          if (!scroller) return
+          scroller.scrollTop = d === 0 ? 0 : scroller.scrollTop + d
+        }, delta)
+        await scrollSearchList(0)
+        await window.waitForTimeout(150)
         for (let attempt = 0; attempt < 15; attempt++) {
           if (await row.isVisible().catch(() => false)) {
             await row.dblclick({ position: { x: 250, y: 10 } })
             await window.waitForTimeout(1200)
             return true
           }
-          await window.evaluate(() => {
-            const scroller = document.querySelector('.scroll')
-            if (scroller) scroller.scrollTop += 320
-          })
+          await scrollSearchList(320)
           await window.waitForTimeout(200)
         }
         return false

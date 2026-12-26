@@ -1,6 +1,7 @@
 import {
   applyPortableSettingToDesktop,
   extractPortableSetting,
+  normalizeDesktopLangId,
   PORTABLE_SETTING_KEYS,
   type PortableSetting,
 } from '@common/utils/portableSetting'
@@ -31,7 +32,13 @@ export const registerSettingActionEvent = (sendAction: (action: LX.Sync.Setting.
     const delta: Record<string, any> = {}
     let hasPortable = false
     for (const [key, val] of Object.entries(updatedSetting)) {
-      if (PORTABLE_KEY_SET.has(key)) {
+      if (key === 'common.langId') {
+        const normalizedLang = normalizeDesktopLangId(val)
+        if (normalizedLang !== undefined) {
+          delta[key] = normalizedLang
+          hasPortable = true
+        }
+      } else if (PORTABLE_KEY_SET.has(key)) {
         delta[key] = val
         hasPortable = true
       } else if (key === 'theme.id' && typeof val === 'string' && val) {

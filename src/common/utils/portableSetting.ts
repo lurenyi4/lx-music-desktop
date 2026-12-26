@@ -91,6 +91,21 @@ export const detectSettingPlatform = (raw: Record<string, any>, explicitPlatform
   return 'unknown'
 }
 
+export const DESKTOP_SUPPORTED_LANG_IDS = ['en-us', 'ko-kr', 'zh-cn', 'zh-tw'] as const
+const DESKTOP_LANG_ID_SET = new Set<string>(DESKTOP_SUPPORTED_LANG_IDS)
+
+/**
+ * 将跨端语言 ID 规范化为桌面版支持的 BCP-47 小写连字符格式（或 null）；
+ * 不支持的语言（如无效字符串或未知区域）返回 undefined 以便跳过，防止覆盖有效本地语言。
+ */
+export const normalizeDesktopLangId = (value: unknown): LX.AppSetting['common.langId'] | undefined => {
+  if (value === null) return null
+  if (typeof value !== 'string') return undefined
+  const normalized = value.trim().toLowerCase().replace(/_/g, '-')
+  if (!DESKTOP_LANG_ID_SET.has(normalized)) return undefined
+  return normalized as LX.AppSetting['common.langId']
+}
+
 const isValidValueForKey = (key: keyof LX.AppSetting, value: unknown): boolean => {
   const defaultVal: unknown = defaultSetting[key]
   if (defaultVal === undefined) return false
@@ -105,7 +120,13 @@ export const extractPortableSetting = (setting: LX.AppSetting): PortableSetting 
   const isAutoTheme = setting['theme.id'] === 'auto'
   raw.autoTheme = isAutoTheme
   for (const key of PORTABLE_SETTING_KEYS) {
-    if (setting[key] !== undefined) raw[key] = setting[key]
+    if (setting[key] === undefined) continue
+    if (key === 'common.langId') {
+      const normalizedLang = normalizeDesktopLangId(setting[key])
+      if (normalizedLang !== undefined) raw[key] = normalizedLang
+      continue
+    }
+    raw[key] = setting[key]
   }
   const resolvedThemeId = isAutoTheme ? setting['theme.lightId'] : setting['theme.id']
   if (resolvedThemeId && resolvedThemeId !== 'auto') {
@@ -128,6 +149,11 @@ export const applyPortableSettingToDesktop = (
   for (const key of PORTABLE_SETTING_KEYS) {
     if (!Object.prototype.hasOwnProperty.call(portable, key)) continue
     const val = portable[key]
+    if (key === 'common.langId') {
+      const normalizedLang = normalizeDesktopLangId(val)
+      if (normalizedLang !== undefined) patch['common.langId'] = normalizedLang
+      continue
+    }
     if (!isValidValueForKey(key, val)) continue
     patchRecord[key] = val
   }
@@ -154,7 +180,7 @@ const isUserApiId = (id: unknown): id is string => typeof id === 'string' && id.
  * 将导入的原始 setting 对象适配为安全的桌面版 Partial<LX.AppSetting>：
  * - 移动版（mobile）备份：仅导入跨端便携白名单，映射 common.isAutoTheme → theme.id:'auto'，
  *   跳过单位冲突键（desktopLyric.width / desktopLyric.style.fontSize / sync.enable）、未匹配 apiSource 及 ai.apiKey；
- * - 桌面版（desktop / unknown）备份：运行 migrateSetting 兼容旧格式，跳过敏感键 ai.apiKey，
+ * - 桌面版（desktop / unknown）备份：运行 migrateSetting 兼容旧格式，跳过敏感键 ai.apiKey 与 common.isAgreePact，
  *   并在存在 apiSourceRefs 重映射结果或本地源清单时过滤未匹配的 user_api_*。
  */
 export const adaptImportedSettingForDesktop = (
@@ -173,6 +199,11 @@ export const adaptImportedSettingForDesktop = (
     for (const key of PORTABLE_SETTING_KEYS) {
       if (!Object.prototype.hasOwnProperty.call(sanitized, key)) continue
       const val = sanitized[key]
+      if (key === 'common.langId') {
+        const normalizedLang = normalizeDesktopLangId(val)
+        if (normalizedLang !== undefined) patch['common.langId'] = normalizedLang
+        continue
+      }
       if (!isValidValueForKey(key, val)) continue
       patchRecord[key] = val
     }
@@ -188,6 +219,7 @@ export const adaptImportedSettingForDesktop = (
       if (
         key === 'version' ||
         key === 'ai.apiKey' ||
+        key === 'common.isAgreePact' ||
         key === 'common.apiSource' ||
         key === 'common.apiSourceBackups'
       ) continue
@@ -195,6 +227,11 @@ export const adaptImportedSettingForDesktop = (
         if (key === 'sync.enable') continue
         if (key === 'desktopLyric.width' && typeof val === 'number' && val <= 100) continue
         if (key === 'desktopLyric.style.fontSize' && typeof val === 'number' && val >= 80) continue
+      }
+      if (key === 'common.langId') {
+        const normalizedLang = normalizeDesktopLangId(val)
+        if (normalizedLang !== undefined) patch['common.langId'] = normalizedLang
+        continue
       }
       if (!isValidValueForKey(key, val)) continue
       patchRecord[key] = Array.isArray(val) ? [...val] : val

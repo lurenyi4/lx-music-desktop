@@ -131,12 +131,13 @@ describe('portableSetting desktop ↔ mobile canonicalization & MD5 parity', () 
     expect(patch['ai.apiKey']).toBeUndefined()
   })
 
-  it('runs migrateSetting on legacy desktop v1 imports, strips ai.apiKey, and drops unmatched user_api IDs', () => {
+  it('runs migrateSetting on legacy desktop v1 imports, strips ai.apiKey, skips common.isAgreePact, and drops unmatched user_api IDs', () => {
     const legacyV1 = {
       version: '1.0.59',
       langId: 'en-us',
       apiSource: 'user_api_missing_999',
       sourceNameType: 'alias',
+      isAgreePact: false,
       player: {
         volume: 0.5,
       },
@@ -152,7 +153,49 @@ describe('portableSetting desktop ↔ mobile canonicalization & MD5 parity', () 
     expect(patch['common.sourceNameType']).toBe('alias')
     expect(patch['player.volume']).toBe(0.5)
     expect(patch['common.apiSource']).toBeUndefined()
+    expect(patch['common.isAgreePact']).toBeUndefined()
     expect(patch['ai.apiKey']).toBeUndefined()
+
+    const v2Desktop = {
+      version: '2.0.0',
+      'common.windowSizeId': 2,
+      'common.isAgreePact': false,
+      'common.langId': 'zh_tw',
+      'player.volume': 0.8,
+    }
+    const v2Patch = adaptImportedSettingForDesktop(v2Desktop, 'desktop')
+    expect(v2Patch['common.isAgreePact']).toBeUndefined()
+    expect(v2Patch['common.langId']).toBe('zh-tw')
+    expect(v2Patch['player.volume']).toBe(0.8)
+  })
+
+  it('normalizes mobile underscore common.langId to desktop hyphen format and drops unsupported locales', async() => {
+    expect(applyPortableSettingToDesktop({ 'common.langId': 'zh_cn' })).toEqual({ 'common.langId': 'zh-cn' })
+    expect(applyPortableSettingToDesktop({ 'common.langId': 'EN_US' })).toEqual({ 'common.langId': 'en-us' })
+    expect(applyPortableSettingToDesktop({ 'common.langId': 'fr_fr' })).toEqual({})
+    expect(applyPortableSettingToDesktop({ 'common.langId': null })).toEqual({ 'common.langId': null })
+
+    const mobileBackupPatch = adaptImportedSettingForDesktop({
+      'common.isAutoTheme': false,
+      'common.langId': 'zh_cn',
+      'theme.id': 'green',
+    }, 'mobile')
+    expect(mobileBackupPatch['common.langId']).toBe('zh-cn')
+
+    const unsupportedMobilePatch = adaptImportedSettingForDesktop({
+      'common.isAutoTheme': false,
+      'common.langId': 'ja_jp',
+    }, 'mobile')
+    expect(unsupportedMobilePatch['common.langId']).toBeUndefined()
+
+    const { createI18n } = await import('../../lang/i18n')
+    const i18n = createI18n()
+    i18n.setLanguage('en_us' as any)
+    expect(i18n.locale).toBe('en-us')
+    expect(typeof i18n.getMessage('ok')).toBe('string')
+    i18n.setLanguage('invalid_locale' as any)
+    expect(i18n.locale).toBe('zh-cn')
+    expect(typeof i18n.getMessage('ok')).toBe('string')
   })
 })
 

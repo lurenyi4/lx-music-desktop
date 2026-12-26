@@ -1,5 +1,6 @@
 import { toMD5 } from '@common/utils/nodejs'
 import {
+  BUILTIN_YTM_API_ID,
   buildPortableUserApiSyncData,
   remapApiSelectionToLocal,
   type PortableUserApiItem,
@@ -145,12 +146,17 @@ export const removeUserApisByHashes = async(hashes: string[], isRemote: boolean 
   const currentPrimary = global.lx?.appSetting?.['common.apiSource'] ?? ''
   const currentBackups = global.lx?.appSetting?.['common.apiSourceBackups'] ?? []
   const nextBackups = currentBackups.filter(id => !idSet.has(id))
+  const remainingUserApis = getUserApis().filter(api => !idSet.has(api.id))
   const settingPatch: Partial<LX.AppSetting> = {}
-  if (nextBackups.length !== currentBackups.length) {
-    settingPatch['common.apiSourceBackups'] = nextBackups
-  }
   if (idSet.has(currentPrimary)) {
-    settingPatch['common.apiSource'] = ''
+    const nextPrimary = nextBackups[0] ?? remainingUserApis[0]?.id ?? BUILTIN_YTM_API_ID
+    settingPatch['common.apiSource'] = nextPrimary
+    const filteredBackups = nextBackups.filter(id => id !== nextPrimary)
+    if (JSON.stringify(filteredBackups) !== JSON.stringify(currentBackups)) {
+      settingPatch['common.apiSourceBackups'] = filteredBackups
+    }
+  } else if (nextBackups.length !== currentBackups.length) {
+    settingPatch['common.apiSourceBackups'] = nextBackups
   }
   if (Object.keys(settingPatch).length && global.lx?.event_app) {
     global.lx.event_app.update_config(settingPatch, isRemote)

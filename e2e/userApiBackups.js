@@ -10,8 +10,8 @@
  *   U1 双源同时装载：主进程存在 2 个 data: 隐藏窗口（一源一窗）
  *   U2 源管理弹窗：主源标记、备源勾选、取消勾选/恢复且设置持久化
  *   U3 播放回退全链路（网络敏感）：kw 歌曲入「我的收藏」→ 列表内播放 →
- *      kw@主源失败 → 换提供方（findMusic 同曲）→ wy@主源失败 → wy@备源接管 → 成功播放
- *   U4 写回「我的列表」：love 列表中该歌曲 source 由 kw 变为 wy（DB 校验）
+ *      kw@主源失败 → 换提供方（findMusic 同曲）→ 候选@主源失败 → 候选@备源接管 → 成功播放
+ *   U4 身份保护与回退记录：love 列表中该歌曲在 DB 中保留 kw，playMusicInfo.resolvedMusicInfo 记录接管提供方且展示临时提示
  *   U5 主进程和渲染进程均无未预期错误
  *   U6 macOS 关闭主窗口后重新激活，主源和备源均重新加载且可取流
  * 用法: node e2e/userApiBackups.js
@@ -270,15 +270,12 @@ const isTolerable = (e) => TOLERATED_ERRORS.some(re => re.test(e))
     }
   })
 
-  // ================= U3+U4 播放回退全链路 + 写回 =================
+  // ================= U3+U4 播放回退全链路 + 身份保护校验 =================
   await run(window, 'U3-主源失败→换提供方→备源接管播放（网络敏感）', async() => {
-    // 搜索 kw 歌曲（默认源酷我音乐）
-    await nav(window, '#/search')
-    await window.waitForTimeout(800)
-    const input = window.getByPlaceholder('Search for something...').first()
-    await input.fill('周杰伦')
-    await input.press('Enter')
-    await window.waitForTimeout(9000)
+    // 显式使用 kw 单源搜索（默认搜索为聚合 all，可能直接混入 tx 曲目跳过跨平台回退）
+    const kwSearchRoute = '#/search?' + new URLSearchParams({ source: 'kw', type: 'music', text: '周杰伦', page: '1' })
+    await nav(window, kwSearchRoute)
+    await window.locator('.list-item').nth(1).waitFor({ state: 'visible', timeout: 25000 })
     const rowCount = await window.locator('.list-item').count()
     if (rowCount < 2) throw new Error('搜索结果不足 2 行（网络受限）')
 
@@ -299,8 +296,13 @@ const isTolerable = (e) => TOLERATED_ERRORS.some(re => re.test(e))
       await window.waitForTimeout(800)
     }
     await window.waitForTimeout(2000)
-    const sourceBefore = sqlite(profileDir, "SELECT source FROM my_list_music_info WHERE listId='love' LIMIT 1")
-    if (sourceBefore != 'kw') throw new Error(`入列后 source=${sourceBefore}，期望 kw`)
+    const sourcesBefore = sqlite(profileDir, "SELECT DISTINCT source FROM my_list_music_info WHERE listId='love'")
+      .split('\n')
+      .map(s => s.trim())
+      .filter(Boolean)
+    if (sourcesBefore.length !== 1 || sourcesBefore[0] !== 'kw') {
+      throw new Error(`入列后 sources=${sourcesBefore.join(',') || '空'}，期望全部为 kw`)
+    }
 
     // 我的收藏列表内播放 → 回退链：kw@主源✗ → findMusic 换提供方（候选 kg/tx/mg/wy 按音质排序）→ 候选@主源✗ → 候选@备源✓
     await nav(window, '#/list?id=love')
@@ -334,26 +336,46 @@ const isTolerable = (e) => TOLERATED_ERRORS.some(re => re.test(e))
       for (const status of observedStatuses) statusSeen.add(status)
       record('U3a-状态栏出现回退提示', [...statusSeen].some(status => status.includes('切换')), [...statusSeen].join(' | ') || '未捕获')
 
-      // U4 写回：love 列表中该歌曲 source 不再是 kw（换到 findMusic 候选提供方）
-      let sourceAfter = ''
+      // U4 身份保护与回退记录：自动换源不得篡改 DB 中已保存的 kw 条目，仅在 playMusicInfo.resolvedMusicInfo 与 versionNotice 记录本次临时接管提供方
+      let playback = null
       for (let i = 0; i < 10; i++) {
-        await window.waitForTimeout(1000)
-        sourceAfter = sqlite(profileDir, "SELECT source FROM my_list_music_info WHERE listId='love' AND source<>'kw' LIMIT 1")
-        if (sourceAfter) break
+        await window.waitForTimeout(500)
+        playback = await window.evaluate(() => ({
+          changes: window.__e2eMusicToggles,
+          index: window.lxData.playInfo.playIndex,
+          savedSource: window.lxData.playMusicInfo.musicInfo?.source ?? '',
+          resolvedSource: window.lxData.playMusicInfo.resolvedMusicInfo?.source ?? '',
+          versionNotice: window.lxData.playMusicInfo.versionNotice ?? '',
+        }))
+        if (playback.resolvedSource && playback.resolvedSource !== 'kw') break
       }
-      record('U4-自动换源写回我的列表(source 已切换)', sourceAfter != 'kw' && !!sourceAfter, `source=${sourceAfter}`)
-      if (sourceAfter == 'kw' || !sourceAfter) throw new Error(`写回未生效: source=${sourceAfter}`)
+      const backupProviders = new Set(['kg', 'tx', 'wy', 'mg'])
+      const sourcesAfter = sqlite(profileDir, "SELECT DISTINCT source FROM my_list_music_info WHERE listId='love'")
+        .split('\n')
+        .map(s => s.trim())
+        .filter(Boolean)
+      const dbPreserved = sourcesAfter.length === 1 && sourcesAfter[0] === 'kw'
+      const fallbackRecorded = Boolean(playback && backupProviders.has(playback.resolvedSource) && playback.versionNotice)
+      record(
+        'U4-自动换源记录临时提供方且保留列表原身份',
+        dbPreserved && fallbackRecorded,
+        `db=${sourcesAfter.join(',') || '空'} resolved=${playback?.resolvedSource ?? ''} notice=${Boolean(playback?.versionNotice)}`,
+      )
+      if (!dbPreserved || !fallbackRecorded) {
+        throw new Error(`回退记录或原身份保护异常: db=${sourcesAfter.join(',')} playback=${JSON.stringify(playback)}`)
+      }
       await window.waitForTimeout(2000)
-      const playback = await window.evaluate(() => ({
+      const steadyPlayback = await window.evaluate(() => ({
         changes: window.__e2eMusicToggles,
         index: window.lxData.playInfo.playIndex,
-        source: window.lxData.playMusicInfo.musicInfo?.source,
+        savedSource: window.lxData.playMusicInfo.musicInfo?.source ?? '',
+        resolvedSource: window.lxData.playMusicInfo.resolvedMusicInfo?.source ?? '',
       }))
-      if (playback.changes !== 1 || playback.index < 0 || playback.source !== sourceAfter) {
-        throw new Error(`写回后播放身份异常或跳歌: ${JSON.stringify(playback)}`)
+      if (steadyPlayback.changes !== 1 || steadyPlayback.index < 0 || steadyPlayback.savedSource !== 'kw' || steadyPlayback.resolvedSource !== playback.resolvedSource) {
+        throw new Error(`回退后播放身份异常或跳歌: ${JSON.stringify(steadyPlayback)}`)
       }
-      record('U4a-写回后保持播放身份且不跳歌', true, JSON.stringify(playback))
-      return `播放成功（写回后 source=${sourceAfter}）；状态捕获: ${[...statusSeen].join(' | ') || '无'}`
+      record('U4a-回退后保持播放身份且不跳歌', true, JSON.stringify(steadyPlayback))
+      return `播放成功（原身份=kw，临时接管=${steadyPlayback.resolvedSource}）；状态捕获: ${[...statusSeen].join(' | ') || '无'}`
     } finally {
       clearInterval(pollStatus)
       await window.evaluate(() => window.__e2eStatusObserver?.disconnect()).catch(() => {})

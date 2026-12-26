@@ -110,15 +110,24 @@ export default () => {
 
   const rThemeChange = onThemeChange(({ params: setting }) => {
     // console.log(setting)
-    if (themeShouldUseDarkColors.value == setting.shouldUseDarkColors) {
-      if (themeId.value == setting.theme.id) return
-      themeId.value = setting.theme.id
-    } else {
+    const shouldUseDarkColorsChanged = themeShouldUseDarkColors.value != setting.shouldUseDarkColors
+    if (shouldUseDarkColorsChanged) {
       themeShouldUseDarkColors.value = setting.shouldUseDarkColors
-      if (themeId.value != 'auto') return
     }
+    const currentThemeId = appSetting['theme.id']
+    if (currentThemeId == 'auto') {
+      themeId.value = 'auto'
+      if (!shouldUseDarkColorsChanged) return
+      getThemes(({ dataPath }) => {
+        applyTheme('auto', appSetting['theme.lightId'], appSetting['theme.darkId'], dataPath)
+      })
+      return
+    }
+    if (shouldUseDarkColorsChanged) return
+    if (themeId.value == currentThemeId && currentThemeId == setting.theme.id) return
+    themeId.value = currentThemeId
     getThemes(({ dataPath }) => {
-      applyTheme('auto', appSetting['theme.lightId'], appSetting['theme.darkId'], dataPath)
+      applyTheme(currentThemeId, appSetting['theme.lightId'], appSetting['theme.darkId'], dataPath)
     })
   })
 
